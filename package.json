@@ -1,0 +1,35 @@
+{
+  "name": "lexnay",
+  "version": "0.1.0",
+  "description": "Lexnay public Discord bot with Discord.js v14, TypeScript, Node SQLite and Drizzle ORM.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false src/index.ts",
+    "dev:once": "tsx src/index.ts",
+    "dev:shard": "tsx watch --clear-screen=false src/shard.ts",
+    "dev:shard:once": "tsx src/shard.ts",
+    "deploy:commands": "tsx src/deployCommands.ts",
+    "prestart": "npm run build",
+    "start": "node dist/shard.js",
+    "build": "tsc --noEmit false",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
+  },
+  "dependencies": {
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.7",
+    "drizzle-orm": "^0.45.2",
+    "emoji-regex": "^10.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "drizzle-kit": "^0.31.10",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}
