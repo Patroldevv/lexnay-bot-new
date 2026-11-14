@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { sendModerationDm } from "./moderationDmService.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -76,7 +77,7 @@ export function apiCode(error: unknown): number | undefined {
 
 export function jailError(error: unknown): string {
   if (apiCode(error) === 50013 || apiCode(error) === 50001) return "Botun rol sırası veya kanal izinleri yetersiz. İşlem kaydı korunuyor; izinleri düzelterek yeniden dene.";
-  return error instanceof Error ? error.message.slice(0, 1000) : "Discord işlemi tamamlanamadı. İzinleri kontrol edip tekrar dene.";
+  return error instanceof Error ? clip(error.message, 1000) : "Discord işlemi tamamlanamadı. İzinleri kontrol edip tekrar dene.";
 }
 
 export function parseJailInput(args: string[]): JailInput {
@@ -360,7 +361,7 @@ export async function releaseJail(guild: Guild, actorId: string, userId: string,
     const bot = await jailBot(guild);
     if (member && (member.id === guild.ownerId || (actor.id !== guild.ownerId && actor.roles.highest.comparePositionTo(member.roles.highest) <= 0)
       || bot.roles.highest.comparePositionTo(member.roles.highest) <= 0)) throw new Error("Hedef kullanıcı rol sıralamasında senin veya botun üzerinde.");
-    const releaseReason = reason.trim().slice(0, 512) || "Yetkili tarafından kaldırıldı";
+    const releaseReason = clip(reason.trim(), 512) || "Yetkili tarafından kaldırıldı";
     await db.insert(jailQuarantines).values({ guildId: guild.id, userId, status: "approved",
       joinedAt: new Date(member?.joinedTimestamp ?? 0), accountCreatedAt: new Date(member?.user.createdTimestamp ?? 0) })
       .onConflictDoUpdate({ target: [jailQuarantines.guildId, jailQuarantines.userId], set: { status: "approved", issue: "" } });
@@ -457,7 +458,9 @@ async function announceJail(guild: Guild, entry: JailEntry, settings: JailSettin
     const accountCreated = metadataTimestamp(record.metadata.accountCreatedAt);
     const joinedAt = metadataTimestamp(record.metadata.joinedAt);
     const quarantineLimit = typeof record.metadata.accountAgeDays === "number" ? record.metadata.accountAgeDays : null;
-    const description = [`● Kullanıcı: <@${entry.userId}> • \`${entry.userId}\``, `● Yetkili: <@${actorId}>`,
+    // Staff see who acted in the log channel; the member in jail never does.
+    const staffLine = `● Yetkili: <@${actorId}>`;
+    const description = [`● Kullanıcı: <@${entry.userId}> • \`${entry.userId}\``, staffLine,
       `● Sebep: ${escapeMarkdown(action === "jail" ? record.reason : entry.releaseReason ?? "Süre doldu")}`,
       `● Ceza: **#${record.caseNumber}** • Global ID: **#${record.globalCaseNumber}**`,
       ...(action === "jail" ? [`● Bitiş: ${entry.expiresAt ? `<t:${Math.floor(entry.expiresAt.getTime() / 1000)}:F> (<t:${Math.floor(entry.expiresAt.getTime() / 1000)}:R>)` : "Süresiz"}`] : []),
@@ -469,7 +472,7 @@ async function announceJail(guild: Guild, entry: JailEntry, settings: JailSettin
     const embed = jailEmbed(user, `${emojiMention(action === "jail" ? emojiler.protection.shield : emojiler.common.approve)} ${action === "jail" ? quarantined ? "Yeni Hesap Karantinası" : "Jail Uygulandı" : "Jail Kaldırıldı"}`, description, action === "jail" ? 0xed4245 : 0x2ecc71);
     await sendJailChannel(guild, settings.logChannelId, embed);
     if (action === "jail") {
-      const notice = jailEmbed(user, quarantined ? "Hesap İncelemesi" : "Jail Bildirimi", `${description}\n\n${quarantined ? "Hesabın yeni olduğu için otomatik olarak bu alana alındın. Yetkililer hesabını inceleyip karantinayı kaldırabilir. Bu kanaldan onlarla iletişim kurabilirsin." : escapeMarkdown(settings.notice)}`, 0xed4245);
+      const notice = jailEmbed(guild.client.user!, quarantined ? "Hesap İncelemesi" : "Jail Bildirimi", `${description.replace(`${staffLine}\n`, "")}\n\n${quarantined ? "Hesabın yeni olduğu için otomatik olarak bu alana alındın. Yetkililer hesabını inceleyip karantinayı kaldırabilir. Bu kanaldan onlarla iletişim kurabilirsin." : escapeMarkdown(settings.notice)}`, 0xed4245);
       if (settings.imageUrl) notice.setImage(settings.imageUrl);
       await sendJailChannel(guild, settings.channelId, notice);
     }

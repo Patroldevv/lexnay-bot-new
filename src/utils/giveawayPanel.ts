@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, inArray, eq, isNull, lte } from "drizzle-orm";
 import {
@@ -1305,7 +1306,7 @@ export async function handleGiveawayModal(
     boostRules: {},
     metadata: cleanObject({
       levelSource: "profile",
-      entryButtonLabel: entryButtonLabel ? entryButtonLabel.slice(0, 80) : undefined
+      entryButtonLabel: entryButtonLabel ? clip(entryButtonLabel, 80) : undefined
     }),
     startsAt: now,
     endsAt: new Date(now.getTime() + durationMs),
@@ -2195,7 +2196,7 @@ async function updateMessageSettingsFromModal(
   const announceChannelInput = interaction.fields.getTextInputValue("announce_channel").trim();
   const metadata = parseGiveawayMetadata(giveaway.metadata);
   const nextMetadata: GiveawayMetadata = {
-    entryButtonLabel: entryButtonLabel ? entryButtonLabel.slice(0, 80) : undefined,
+    entryButtonLabel: entryButtonLabel ? clip(entryButtonLabel, 80) : undefined,
     announceChannelId: parseSnowflake(announceChannelInput) ?? metadata.announceChannelId
   };
 
@@ -2336,7 +2337,7 @@ async function saveRequirementTemplateFromModal(
     return;
   }
 
-  const name = interaction.fields.getTextInputValue("name").trim().slice(0, 80);
+  const name = clip(interaction.fields.getTextInputValue("name").trim(), 80);
   if (!name) {
     await replyError(interaction, "Şablon adı boş olamaz.");
     return;
@@ -4593,7 +4594,7 @@ function managerRoleSelect(
         options: roleIds.slice(0, 25).map((roleId, index) => {
           const roleName = guild?.roles.cache.get(roleId)?.name ?? `Rol ${index + 1}`;
           return {
-            label: roleName.slice(0, 100),
+            label: clip(roleName, 100),
             value: roleId,
             description: roleId,
             emoji: emojiObject(emojis.user),
@@ -4655,7 +4656,7 @@ function templateSelect(
         min_values: 1,
         max_values: 1,
         options: templates.slice(0, 25).map((template, index) => ({
-          label: template.name.slice(0, 100),
+          label: clip(template.name, 100),
           value: String(index),
           description: shortSelectDescription(formatRequirements(template.requirements)),
           emoji: emojiObject(emojis.edit)
@@ -4667,7 +4668,7 @@ function templateSelect(
 
 function shortSelectDescription(value: string): string {
   const compact = value.replace(/\s+/g, " ").trim();
-  return (compact || "Şartsız").slice(0, 100);
+  return clip(compact || "Şartsız", 100);
 }
 
 function button(
@@ -4741,7 +4742,7 @@ function normalizeParticipantName(name: string): string {
     return cleanName;
   }
 
-  return `${cleanName.slice(0, 21)}…`;
+  return `${clip(cleanName, 21)}…`;
 }
 
 function separator(): Record<string, unknown> {

@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { randomUUID } from "node:crypto";
 import {
   ButtonStyle,
@@ -234,7 +235,7 @@ export async function showHoneypotPanel(
   }
 
   const settings = await getHoneypotSettings(guild.id);
-  const sessionId = randomUUID().slice(0, 12);
+  const sessionId = clip(randomUUID(), 12);
 
   const session: HoneypotSession = {
     id: sessionId,

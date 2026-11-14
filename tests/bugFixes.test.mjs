@@ -195,6 +195,8 @@ test("bannedGuildsPanel enforces authorization for third-party queries and aggre
   assert.match(selfText, /Shard 0 Guild/);
   assert.match(selfText, /Shard 1 Guild/);
   assert.match(selfText, /Toplam Yasaklı Sunucu: \*\*2\*\*/);
+  assert.doesNotMatch(selfText, /Yasaklayan Yetkili/, "a banned member is not told which staff member banned them");
+  assert.match(selfText, /Sunucu yetkilisi/);
 
   // 3. Bot owner can query another user's multi-guild list across shards
   const ownerList = await buildBannedGuildsPanel(shard0Client, targetUserId, 0, botOwnerId);

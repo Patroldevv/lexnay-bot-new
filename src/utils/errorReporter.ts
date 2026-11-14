@@ -1,6 +1,8 @@
+import { clip as cut } from "./text.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { REST, Routes } from "discord.js";
 import { config } from "../config.js";
+import { guardRequests, type Rest } from "../client/LexnayClient.js";
 import { componentsV2Flags, container, textDisplay } from "./componentsV2.js";
 import { logger, setErrorListener } from "./logger.js";
 
@@ -29,7 +31,7 @@ export function redact(value: string): string {
   for (const secret of [config.token, process.env.DISCORD_TOKEN ?? ""]) if (secret.length > 8) out = out.split(secret).join("[gizli]");
   return out;
 }
-const clip = (value: string, max: number) => (value.length > max ? `${value.slice(0, max - 1)}…` : value);
+const clip = (value: string, max: number) => (value.length > max ? `${cut(value, max - 1)}…` : value);
 
 function describe(error: unknown): { text: string; code: number | null } {
   if (error instanceof Error) {
@@ -102,6 +104,7 @@ export function installDiscordErrorReporter(shard?: () => string): void {
   const { channelId, guildId } = config.errorLog;
   if (!config.token || !/^\d{17,20}$/.test(channelId)) return;
   const rest = new REST({ version: "10" }).setToken(config.token);
+  guardRequests(rest as unknown as Rest);
   let verified: boolean | null = null;
   installErrorReporter({
     ...(shard ? { shard } : {}),

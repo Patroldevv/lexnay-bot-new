@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { randomUUID } from "node:crypto";
 import { PermissionFlagsBits as P, type Client, type Guild, type GuildMember, type Role } from "discord.js";
 import { sqlite } from "../database/index.js";
@@ -43,8 +44,8 @@ async function authorize(guild: Guild, actorId: string, userId: string, roleId: 
 function rememberIssue(record: TimedRoleRecord, error: unknown) {
   const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
   const message = (error instanceof Error ? error.message : "Discord/API işlemi tamamlanamadı") + (code ? ` (kod: ${code})` : "");
-  sqlite.prepare("UPDATE timed_roles SET issue=? WHERE guild_id=? AND user_id=? AND role_id=?").run(message.slice(0,500),record.guild_id,record.user_id,record.role_id);
-  if (record.issue !== message.slice(0,500)) logger.warn(`Süreli rol (${record.guild_id}/${record.user_id}/${record.role_id}): ${message}`);
+  sqlite.prepare("UPDATE timed_roles SET issue=? WHERE guild_id=? AND user_id=? AND role_id=?").run(clip(message, 500),record.guild_id,record.user_id,record.role_id);
+  if (record.issue !== clip(message, 500)) logger.warn(`Süreli rol (${record.guild_id}/${record.user_id}/${record.role_id}): ${message}`);
 }
 export async function giveTimedRole(guild: Guild, actorId: string, userId: string, roleId: string, ms: number, reason = "Sebep belirtilmedi"): Promise<void> {
   validDuration(ms);
@@ -53,9 +54,9 @@ export async function giveTimedRole(guild: Guild, actorId: string, userId: strin
     if (getTimedRole(guild.id,userId,roleId)) throw Error("Bu üye ve rol için kayıt zaten var. Süreyi güncelleyin veya erken sonlandırın.");
     if (member.roles.cache.has(roleId)) throw Error("Üyede bu rol zaten var; mevcut rol süreli olarak sahiplenilemez.");
     const now = Date.now();
-    sqlite.prepare("INSERT INTO timed_roles(guild_id,user_id,role_id,actor_id,reason,expires_at,state,issue,created_at,version) VALUES(?,?,?,?,?,?,?,?,?,?)").run(guild.id,userId,roleId,actorId,reason.slice(0,512),now+ms,"adding","",now,randomUUID());
+    sqlite.prepare("INSERT INTO timed_roles(guild_id,user_id,role_id,actor_id,reason,expires_at,state,issue,created_at,version) VALUES(?,?,?,?,?,?,?,?,?,?)").run(guild.id,userId,roleId,actorId,clip(reason, 512),now+ms,"adding","",now,randomUUID());
     const record = getTimedRole(guild.id,userId,roleId)!;
-    try { await member.roles.add(roleId,`Süreli rol • ${actorId} • ${reason}`.slice(0,512)); state(record,"active"); }
+    try { await member.roles.add(roleId,clip(`Süreli rol • ${actorId} • ${reason}`,512)); state(record,"active"); }
     catch (error) { rememberIssue(record,error); throw Error("Rol ekleme sonucu doğrulanamadı. Kayıt korundu; zamanlayıcı yeniden kontrol edecek."); }
   });
 }

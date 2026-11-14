@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { createHash, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import {
@@ -966,7 +967,7 @@ async function renderExemptRoles(guild: Guild, settings: LinkProtectionSettings,
   if (pageIds.length) rows.push({ type: 1, components: [{ type: 3,
     custom_id: protectionId(session, "roles-remove"), placeholder: "Muafiyeti kaldırılacak rolleri seç",
     min_values: 1, max_values: pageIds.length,
-    options: pageIds.map((id) => ({ value: id, label: (roles.get(id)?.name ?? "Silinmiş rol").slice(0, 100),
+    options: pageIds.map((id) => ({ value: id, label: clip(roles.get(id)?.name ?? "Silinmiş rol", 100),
       description: "Rol ID: " + id, emoji: emojiler.common.user })) }] });
   if (pages > 1) rows.push(protectionButtons([
     protectionButton(session, "roles-prev", "Önceki", emojiler.common.list, ButtonStyle.Secondary, session.rolePage === 0),
@@ -1165,7 +1166,7 @@ async function renderProtectionPanel(guild: Guild, user: User, session: Protecti
     protectionButton(session, session.help || session.key ? "back" : "help", session.help || session.key ? "Geri" : "Yardım", emojiler.common.list)
   ]));
   if (!session.help) rows.unshift(protectionSystemMenu(session));
-  embed.setFooter({ text: guild.name.slice(0, 100) + " • " + user.username, iconURL: avatar }).setTimestamp();
+  embed.setFooter({ text: clip(guild.name, 100) + " • " + user.username, iconURL: avatar }).setTimestamp();
   return { embeds: [embed], components: rows as never, allowedMentions: { parse: [] as never[], repliedUser: false } };
 }
 
@@ -1423,7 +1424,7 @@ async function buildProtectionOverviewEmbed(
       { name: emojis.list + " Log Kanalı", value: logs ? logChannelSummary(logs) : "Ayarlanmamış", inline: true },
       { name: emojis.system + " Gelişmiş Koruma", value: advancedLines.join("\n") }
     )
-    .setFooter({ text: guildName.slice(0, 100) + " • " + requesterName, iconURL: requesterAvatarUrl }).setTimestamp();
+    .setFooter({ text: clip(guildName, 100) + " • " + requesterName, iconURL: requesterAvatarUrl }).setTimestamp();
 }
 
 function buildRuleEmbed(settings: LinkProtectionSettings, key: ActiveProtectionKey, guildName: string, requesterName: string, avatar: string): EmbedBuilder {
@@ -1459,7 +1460,7 @@ function buildRuleEmbed(settings: LinkProtectionSettings, key: ActiveProtectionK
         ? settings.roleExemptions[key]!.slice(0, 10).map((id) => `<@&${id}>`).join(", ") +
           (settings.roleExemptions[key]!.length > 10 ? "\n+" + (settings.roleExemptions[key]!.length - 10) + " rol" : "")
         : "Ek rol muafiyeti yok." }] : []))
-    .setFooter({ text: guildName.slice(0, 100) + " • " + requesterName, iconURL: avatar }).setTimestamp();
+    .setFooter({ text: clip(guildName, 100) + " • " + requesterName, iconURL: avatar }).setTimestamp();
 }
 
 function buildLinkProtectionEmbed(settings: LinkProtectionSettings, guildName: string, requesterName: string, avatar: string): EmbedBuilder {
@@ -1661,7 +1662,7 @@ async function sendWebhookResultWarning(
     .setDescription(result.description)
     .addFields({ name: "Mod", value: formatWebhookMode(settings.webhookMode), inline: true },
       { name: "Doğrulanan İşlem Sahibi", value: result.executor ? "<@" + result.executor.id + ">" : "Doğrulanamadı", inline: true })
-    .setFooter({ text: channel.guild.name.slice(0, 100) + " Koruma", ...(icon ? { iconURL: icon } : {}) }).setTimestamp();
+    .setFooter({ text: clip(channel.guild.name, 100) + " Koruma", ...(icon ? { iconURL: icon } : {}) }).setTimestamp();
   if (deletedNames.length) embed.addFields({ name: "Silinen Webhooklar", value: safeLogText(deletedNames.slice(0, 5).join(", "), 800) });
   if (result.targetId) embed.addFields({ name: "Denetim Kaydındaki Webhook", value: result.targetId });
   await sendProtectionWarning(channel, embed, channel.guild.id + ":" + channel.id + ":webhook");

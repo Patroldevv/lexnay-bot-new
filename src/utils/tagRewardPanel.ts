@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { randomBytes } from "node:crypto";
 import { MessageFlags, PermissionFlagsBits as P, type Guild, type Interaction, type Message } from "discord.js";
 import type { ChatInputCommandInteraction } from "discord.js";
@@ -65,7 +66,7 @@ async function renderView(guild: Guild, token: string, s: PanelSession, settings
     if (!options.length) break;
     s.shown.push(options.map(o => o.id));
     controls.push(row({ type: 3, custom_id: `lexnay-tag:${token}:${s.revision}:choose-${group}`, placeholder: `${s.page * 60 + group * 15 + 1}–${s.page * 60 + group * 15 + options.length}: ${s.view === "roles" ? "Ödül rolünü" : "Duyuru kanalını"} seçin`, min_values: 1, max_values: 1,
-      options: options.map(o => ({ label: o.name.slice(0, 100), value: o.id, default: o.id === selected })) }));
+      options: options.map(o => ({ label: clip(o.name, 100), value: o.id, default: o.id === selected })) }));
   }
   controls.push(row({ ...button(token, s, "prev", "Önceki"), disabled: s.page === 0 }, button(token, s, "refresh", "Listeyi Yenile"), { ...button(token, s, "next", "Sonraki"), disabled: s.page === pages - 1 }));
   controls.push(row(button(token, s, s.view === "roles" ? "clear-role" : "clear", s.view === "roles" ? "Rolü Temizle" : "Kanalı Temizle", 4), button(token, s, "home", "Ana Panele Dön")));

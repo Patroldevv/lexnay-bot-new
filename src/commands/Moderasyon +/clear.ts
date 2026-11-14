@@ -1,3 +1,4 @@
+import { clip } from "../../utils/text.js";
 import {
   EmbedBuilder,
   MessageFlags,
@@ -405,11 +406,11 @@ function parsePrefixClearInput(args: string[]): ClearInput | null {
 }
 
 function buildClearReason(input: ClearInput, stats: { deletedCount: number; matchedCount: number; oldCount: number }): string {
-  return [
+  return clip([
     `${stats.deletedCount}/${input.amount} mesaj silindi`,
     `filtre: ${describeFilters(input)}`,
     stats.oldCount ? `${stats.oldCount} mesaj 14 gün sınırına takıldı` : ""
-  ].filter(Boolean).join(" | ").slice(0, 512);
+  ].filter(Boolean).join(" | "), 512);
 }
 
 function describeFilters(input: ClearInput): string {
@@ -425,7 +426,7 @@ function describeFilters(input: ClearInput): string {
 
 function normalizeContentFilter(value: string | null): string | null {
   const normalized = value?.toLocaleLowerCase("tr-TR").trim();
-  return normalized ? normalized.slice(0, 100) : null;
+  return normalized ? clip(normalized, 100) : null;
 }
 
 function hasLink(content: string): boolean {

@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { linkModerationDmCase, sendModerationDm } from "./moderationDmService.js";
 import { randomUUID } from "node:crypto";
 import {
@@ -445,7 +446,7 @@ export async function handleHoneypotMessage(
     metadata: {
       honeypot: true,
       channelId: message.channel.id,
-      contentSnippet: message.content ? message.content.slice(0, 100) : null
+      contentSnippet: message.content ? clip(message.content, 100) : null
     },
     buildLogs: ({ caseNumber: allocatedCaseNumber, globalCaseNumber: allocatedGlobalCaseNumber }) => [{
       action: settings.action,

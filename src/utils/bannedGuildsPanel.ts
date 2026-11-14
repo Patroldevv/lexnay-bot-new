@@ -618,7 +618,6 @@ async function fetchManualBanAudit(guild: Guild, userId: string, latestKnownActi
 
 function buildGuildSection(record: BannedGuildRecord): Record<string, unknown> {
   const bannedAt = record.bannedAt ? `<t:${Math.floor(record.bannedAt.getTime() / 1000)}:F>` : "Bilinmiyor";
-  const moderator = record.moderatorId ? `<@${record.moderatorId}>` : "Bilinmiyor";
   const caseNumber = record.caseNumber ? `\n● Ceza Kaydı: **#${record.caseNumber}**` : "";
 
   return section(
@@ -628,7 +627,7 @@ function buildGuildSection(record: BannedGuildRecord): Record<string, unknown> {
       `● Sunucu ID: \`${record.guildId}\``,
       `● Yasaklanma Sebebi: **${escapeMarkdown(record.reason)}**`,
       `● Yasaklanma Tarihi: ${bannedAt}`,
-      `● Yasaklayan Yetkili: ${moderator}${caseNumber}`
+      `● Yasaklayan: Sunucu yetkilisi${caseNumber}`
     ].join("\n"))
   );
 }

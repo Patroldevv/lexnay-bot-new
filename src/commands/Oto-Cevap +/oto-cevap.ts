@@ -1,3 +1,4 @@
+import { clip } from "../../utils/text.js";
 import {
   PermissionFlagsBits,
   SlashCommandBuilder,
@@ -127,7 +128,7 @@ const command: LexnayCommand = {
         });
 
         await interaction.reply({
-          content: `${emojiMention(emojiler.common.approve)} **Oto-Cevap Başarıyla Eklendi!**\n• Tetikleyici: \`${created.trigger}\`\n• Eşleşme Türü: \`${created.matchType}\`\n• Yanıt: *${created.response.slice(0, 100)}*`,
+          content: `${emojiMention(emojiler.common.approve)} **Oto-Cevap Başarıyla Eklendi!**\n• Tetikleyici: \`${created.trigger}\`\n• Eşleşme Türü: \`${created.matchType}\`\n• Yanıt: *${clip(created.response, 100)}*`,
           ephemeral: true
         });
         return;
@@ -229,7 +230,7 @@ const command: LexnayCommand = {
         });
 
         await message.reply({
-          content: `${emojiMention(emojiler.common.approve)} **Oto-Cevap Başarıyla Eklendi!**\n• Tetikleyici: \`${created.trigger}\`\n• Yanıt: *${created.response.slice(0, 100)}*`
+          content: `${emojiMention(emojiler.common.approve)} **Oto-Cevap Başarıyla Eklendi!**\n• Tetikleyici: \`${created.trigger}\`\n• Yanıt: *${clip(created.response, 100)}*`
         });
         return;
       }

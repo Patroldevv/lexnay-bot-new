@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { sqlite } from "../database/index.js";
 
 export interface TempVoiceSettings {
@@ -122,7 +123,7 @@ export function getPrefs(guildId: string, userId: string): UserPrefs {
     const raw = JSON.parse(String(row.prefs_json));
     if (!isObject(raw)) return {};
     const prefs: UserPrefs = {};
-    if (typeof raw.name === "string" && raw.name.trim()) prefs.name = raw.name.slice(0, 100);
+    if (typeof raw.name === "string" && raw.name.trim()) prefs.name = clip(raw.name, 100);
     if (typeof raw.limit === "number" && Number.isSafeInteger(raw.limit) && raw.limit >= 0 && raw.limit <= 99) prefs.limit = raw.limit;
     if (typeof raw.locked === "boolean") prefs.locked = raw.locked;
     if (typeof raw.hidden === "boolean") prefs.hidden = raw.hidden;

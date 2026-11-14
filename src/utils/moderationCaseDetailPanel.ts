@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { moderationDmEntryButton } from "./moderationDmEntry.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
@@ -378,7 +379,7 @@ export async function showModerationCaseDetail(
   }
 
   const session: CaseDetailSession = {
-    id: randomUUID().replaceAll("-", "").slice(0, 16),
+    id: clip(randomUUID().replaceAll("-", ""), 16),
     guildId: guild.id,
     ownerId: actor.id,
     caseId: caseRecord.id,

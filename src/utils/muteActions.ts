@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { moderationDmEntryButton, moderationDmEntryRow } from "./moderationDmEntry.js";
 import { sendModerationDm } from "./moderationDmService.js";
 import { randomUUID } from "node:crypto";
@@ -410,7 +411,7 @@ export function cleanUserId(value: string): string | null {
 
 export function normalizeMuteReason(reason: string | null | undefined): string {
   const cleaned = reason?.trim();
-  return cleaned ? cleaned.slice(0, 512) : "Sebep belirtilmedi";
+  return cleaned ? clip(cleaned, 512) : "Sebep belirtilmedi";
 }
 
 export function parseMuteDuration(input: string): number | null {
@@ -754,7 +755,7 @@ function stringRoleSelect(
 ): Record<string, unknown> {
   const options = roles.length
     ? roles.map((role) => ({
-        label: role.name.slice(0, 100),
+        label: clip(role.name, 100),
         value: role.id,
         description: `Sıra ${role.position} | ID: ${role.id}`.slice(0, 100),
         default: Boolean(selectedRoleId && role.id === selectedRoleId)
@@ -1156,10 +1157,7 @@ function buildInfoEmbed(
     .setColor(color)
     .setTitle(`${color === 0xed4245 ? emojis.reject : emojis.approve} ${title}`)
     .setDescription(lines.map((line) => line.startsWith("●") ? line : `● ${line}`).join("\n"))
-    .setFooter({
-      text: `${footerName ?? actor.username} • ${formatDateTime(new Date())}`,
-      iconURL: actor.displayAvatarURL({ size: 128 })
-    });
+    .setFooter({ text: `${footerName ?? "Lexnay"} • ${formatDateTime(new Date())}` });
 }
 
 function buildMuteUsageEmbed(source: MuteSource, settings: MuteSettings): EmbedBuilder {

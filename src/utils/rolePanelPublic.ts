@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { randomBytes } from "node:crypto";
 import { MessageFlags, type Guild, type Interaction, type Role } from "discord.js";
 import { componentsV2Flags, container, textDisplay } from "./componentsV2.js";
@@ -5,7 +6,7 @@ import { emojiler, emojiMention, emojiObject } from "../emojiler.js";
 import { applySelfRoles, requireLiveRolePanel, rolePanelModeNames, type RolePanelRecord } from "./rolePanelService.js";
 
 export const roleRow = (...components: Record<string, unknown>[]) => ({ type: 1, components });
-export function roleButton(id: string, label: string, icon: keyof typeof emojiler.common = "user", style = 2, disabled = false) { return { type: 2, custom_id: id, label: label.slice(0, 80), style, disabled, emoji: emojiObject(emojiler.common[icon]) }; }
+export function roleButton(id: string, label: string, icon: keyof typeof emojiler.common = "user", style = 2, disabled = false) { return { type: 2, custom_id: id, label: clip(label, 80), style, disabled, emoji: emojiObject(emojiler.common[icon]) }; }
 export function rolePayload(title: string, content: string, controls: Record<string, unknown>[] = []) { return { flags: componentsV2Flags, allowedMentions: { parse: [] }, components: [container(textDisplay(`## ${emojiMention(emojiler.common.user)} ${title}`), textDisplay(content), ...controls)] }; }
 const prefix = "lexnay-roles:";
 export const isPublicRoleComponent = (id: string) => id.startsWith(`${prefix}p:`) || id.startsWith(`${prefix}u:`);

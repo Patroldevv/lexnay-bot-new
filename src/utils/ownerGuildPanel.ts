@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import {
   ButtonStyle,
   ChannelType,
@@ -214,7 +215,7 @@ function parseSortMode(value: string | undefined): GuildSortMode {
 }
 
 function pageCustomId(page: number, sort: GuildSortMode, query: string): string {
-  return `${customIdPrefix}:page:${page}:${sort}:${encodeURIComponent(query).slice(0, 40)}`;
+  return `${customIdPrefix}:page:${page}:${sort}:${clip(encodeURIComponent(query), 40)}`;
 }
 
 function inviteCustomId(guildId: string): string {
