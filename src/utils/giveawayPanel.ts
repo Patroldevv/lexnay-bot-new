@@ -4424,7 +4424,7 @@ function modalRow(
         placeholder,
         style,
         required,
-        value: value ? value.slice(0, maxLength) : undefined,
+        value: value ? clip(value, maxLength) : undefined,
         max_length: maxLength
       }
     ]

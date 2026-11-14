@@ -6,6 +6,7 @@ import { blockUntilApproved, handleOnboardingComponent, isOnboardingComponent } 
 import { handleProfanityComponent, isProfanityComponent } from "../utils/profanityPanel.js";
 import { handleTempVoiceComponent, isTempVoiceComponent } from "../utils/tempVoicePanel.js";
 import { handleTempVoiceAdminComponent, isTempVoiceAdminComponent } from "../utils/tempVoiceAdminPanel.js";
+import { noteDuplicateAcknowledgement } from "../utils/errorReporter.js";
 import { handleStatsComponent, isStatsComponent } from "../utils/statsPanel.js";
 import { handleAdvancedProtectionComponent, isAdvancedProtectionComponent } from "../utils/advancedProtectionPanel.js";
 import { handleModerationDmComponent, isModerationDmComponent } from "../utils/moderationDmPanel.js";
@@ -78,22 +79,22 @@ const event: LexnayEvent<Events.InteractionCreate> = {
   async execute(client, interaction) {
     if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && isWelcomeComponent(interaction.customId)) {
       try { await handleWelcomeComponent(interaction); }
-      catch (error) { logger.error("Karşılama paneli işlenemedi.", error); await replyInteractionError(interaction, "Karşılama paneli işlenemedi."); }
+      catch (error) { if (isIgnorableInteractionError(error)) return; logger.error("Karşılama paneli işlenemedi.", error); await replyInteractionError(interaction, "Karşılama paneli işlenemedi."); }
       return;
     }
     if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && isHelpComponent(interaction.customId)) {
       try { await handleHelpComponent(interaction, client); }
-      catch (error) { logger.error("Yardım paneli işlenemedi.", error); await replyInteractionError(interaction, "Yardım paneli işlenemedi."); }
+      catch (error) { if (isIgnorableInteractionError(error)) return; logger.error("Yardım paneli işlenemedi.", error); await replyInteractionError(interaction, "Yardım paneli işlenemedi."); }
       return;
     }
     if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && isTimedRoleComponent(interaction.customId)) {
       try { await handleTimedRoleComponent(interaction); }
-      catch (error) { logger.error("Süreli rol paneli işlenemedi.", error); await replyInteractionError(interaction, "Süreli rol paneli işlenemedi."); }
+      catch (error) { if (isIgnorableInteractionError(error)) return; logger.error("Süreli rol paneli işlenemedi.", error); await replyInteractionError(interaction, "Süreli rol paneli işlenemedi."); }
       return;
     }
     if ((interaction.isButton() || interaction.isModalSubmit()) && isModerationDmComponent(interaction.customId)) {
       try { await handleModerationDmComponent(interaction); }
-      catch (error) { logger.error("Ceza DM paneli işlenemedi.", error); await replyInteractionError(interaction, "Ceza DM paneli işlenemedi."); }
+      catch (error) { if (isIgnorableInteractionError(error)) return; logger.error("Ceza DM paneli işlenemedi.", error); await replyInteractionError(interaction, "Ceza DM paneli işlenemedi."); }
       return;
     }
     if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && isAutoResponderComponent(interaction.customId)) {
@@ -109,49 +110,49 @@ const event: LexnayEvent<Events.InteractionCreate> = {
       try {
         if (isRolePanelAdminComponent(interaction.customId)) await handleRolePanelAdmin(interaction);
         else await handlePublicRoleComponent(interaction);
-      } catch (error) { logger.error("Rol paneli işlenemedi.", error); await replyInteractionError(interaction, "Rol paneli işlenemedi."); }
+      } catch (error) { if (isIgnorableInteractionError(error)) return; logger.error("Rol paneli işlenemedi.", error); await replyInteractionError(interaction, "Rol paneli işlenemedi."); }
       return;
     }
     if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isRoleSelectMenu() || interaction.isChannelSelectMenu() || interaction.isModalSubmit()) && isTagRewardComponent(interaction.customId)) {
       try { await handleTagRewardComponent(interaction, client); }
-      catch (error) { logger.error("Sunucu tagı ödül paneli işlenemedi.", error); await replyInteractionError(interaction, "Sunucu tagı ödül paneli işlenemedi."); }
+      catch (error) { if (isIgnorableInteractionError(error)) return; logger.error("Sunucu tagı ödül paneli işlenemedi.", error); await replyInteractionError(interaction, "Sunucu tagı ödül paneli işlenemedi."); }
       return;
     }
     // Checked by id first: only interactions that carry one can belong to these panels.
     const componentId = "customId" in interaction && typeof interaction.customId === "string" ? interaction.customId : "";
     if (isTempVoiceComponent(componentId)) {
       try { await handleTempVoiceComponent(interaction, client); }
-      catch (error) { logger.error("Özel oda paneli işlenemedi.", error); }
+      catch (error) { if (!isIgnorableInteractionError(error)) logger.error("Özel oda paneli işlenemedi.", error); }
       return;
     }
     if (isProfanityComponent(componentId)) {
       try { await handleProfanityComponent(interaction, client); }
-      catch (error) { logger.error("Küfür filtresi paneli işlenemedi.", error); }
+      catch (error) { if (!isIgnorableInteractionError(error)) logger.error("Küfür filtresi paneli işlenemedi.", error); }
       return;
     }
     if (isTempVoiceAdminComponent(componentId)) {
       try { await handleTempVoiceAdminComponent(interaction, client); }
-      catch (error) { logger.error("Özel oda ayar paneli işlenemedi.", error); }
+      catch (error) { if (!isIgnorableInteractionError(error)) logger.error("Özel oda ayar paneli işlenemedi.", error); }
       return;
     }
     if (interaction.isButton() && isOnboardingComponent(interaction.customId)) {
       try { await handleOnboardingComponent(interaction, client); }
-      catch (error) { logger.error("Onay paneli işlenemedi.", error); await replyInteractionError(interaction, "Onay paneli işlenemedi."); }
+      catch (error) { if (isIgnorableInteractionError(error)) return; logger.error("Onay paneli işlenemedi.", error); await replyInteractionError(interaction, "Onay paneli işlenemedi."); }
       return;
     }
     if ((interaction.isButton() || interaction.isModalSubmit()) && isAdvancedProtectionComponent(interaction.customId)) {
       try { await handleAdvancedProtectionComponent(interaction, client); }
-      catch (error) { logger.error("Gelişmiş koruma paneli işlenemedi.", error); await replyInteractionError(interaction, "Gelişmiş koruma paneli işlenemedi."); }
+      catch (error) { if (isIgnorableInteractionError(error)) return; logger.error("Gelişmiş koruma paneli işlenemedi.", error); await replyInteractionError(interaction, "Gelişmiş koruma paneli işlenemedi."); }
       return;
     }
     if ((interaction.isButton() || interaction.isStringSelectMenu()) && isStatsComponent(interaction.customId)) {
       try { await handleStatsComponent(interaction, client); }
-      catch (error) { logger.error("İstatistik paneli işlenemedi.", error); await replyInteractionError(interaction, "İstatistik paneli işlenemedi."); }
+      catch (error) { if (isIgnorableInteractionError(error)) return; logger.error("İstatistik paneli işlenemedi.", error); await replyInteractionError(interaction, "İstatistik paneli işlenemedi."); }
       return;
     }
     if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isRoleSelectMenu() || interaction.isChannelSelectMenu() || interaction.isModalSubmit()) && isLevelComponent(interaction.customId)) {
       try { await handleLevelComponent(interaction, client); }
-      catch (error) { logger.error("Seviye paneli işlenemedi.", error); await replyInteractionError(interaction, "Seviye paneli işlenemedi."); }
+      catch (error) { if (isIgnorableInteractionError(error)) return; logger.error("Seviye paneli işlenemedi.", error); await replyInteractionError(interaction, "Seviye paneli işlenemedi."); }
       return;
     }
     if (
@@ -551,6 +552,8 @@ function isIgnorableInteractionError(error: unknown): boolean {
     ? String((error as { code?: unknown }).code)
     : "";
 
+  // 40060 usually means a second bot process with the same token answered first.
+  if (code === "40060") noteDuplicateAcknowledgement();
   return code === "10062" || code === "40060";
 }
 

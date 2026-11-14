@@ -64,7 +64,7 @@ export async function showWelcomePanel(source:Message|ChatInputCommandInteractio
   for(const [id,s]of sessions)if(s.expires<Date.now())sessions.delete(id);if(sessions.size>=500)sessions.delete(sessions.keys().next().value!);
   const token=randomBytes(8).toString("hex"),s:Session={owner,guild:source.guild.id,message:"",revision:0,configRevision:0,expires:Date.now()+600_000,busy:false,view:"main",target:"join",page:0,offered:[]};
   const sent=await send(await render(source.guild,token,s));s.message="user" in source?(await source.fetchReply()).id:(sent as Message).id;sessions.set(token,s);
- }catch(error){await send(payload([textDisplay(safe((error instanceof Error?error.message:"Panel açılamadı.").slice(0,700)))]));}
+ }catch(error){await send(payload([textDisplay(safe(clip(error instanceof Error?error.message:"Panel açılamadı.",700)))]));}
 }
 export async function handleWelcomeComponent(i:Interaction){
  if(!i.isButton()&&!i.isStringSelectMenu()&&!i.isModalSubmit())return;

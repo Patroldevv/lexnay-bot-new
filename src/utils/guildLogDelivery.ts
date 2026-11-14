@@ -1,3 +1,4 @@
+import { clip as safeClip } from "./text.js";
 import { AttachmentBuilder, EmbedBuilder, escapeMarkdown, type Guild, type User, type PartialUser } from "discord.js";
 import { emojiler, emojiMention } from "../emojiler.js";
 import { canSendLog, getGuildLogSettings, isLogChannel, logDestination, logTypes, type LogType } from "./guildLogSettings.js";
@@ -27,7 +28,7 @@ export function safeLogText(value: string, max = 900): string {
 }
 
 function clip(value: string, max: number): string {
-  return value.length > max ? `${value.slice(0, max - 3)}...` : value;
+  return value.length > max ? `${safeClip(value, max - 3)}...` : value;
 }
 
 export function buildGuildLogEmbed(guild: Guild, type: LogType, entry: GuildLogEntry): EmbedBuilder {

@@ -759,7 +759,7 @@ export async function buildCategoryManagementPayload(
           options: categories.slice(0, 25).map((c) => ({
             label: c.name.length > 25 ? clip(c.name, 25) : c.name,
             value: c.id,
-            description: `${c.enabled ? "Aktif" : "Pasif"} • ${c.ladder.length} Kademe: ${formatLadderSummary(c.ladder)}`.slice(0, 50)
+            description: clip(`${c.enabled ? "Aktif" : "Pasif"} • ${c.ladder.length} Kademe: ${formatLadderSummary(c.ladder)}`, 50)
           }))
         }
       ]

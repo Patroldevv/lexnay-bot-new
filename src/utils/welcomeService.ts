@@ -60,7 +60,7 @@ export function renderWelcomeCard(settings:WelcomeConfig,member:WelcomeMember,ki
  const allowedMentions={parse:[] as never[],users:!test&&kind==="join"&&settings.mention?[member.id]:[],repliedUser:false};
  if(settings.format==="text"){
   const prefix=test?`Deneme • ${kind==="leave"?"Güle Güle":"Hoş Geldin"}\n`:"";
-  return {content:prefix+text.slice(0,2000-prefix.length),flags:0,allowedMentions};
+  return {content:prefix+clip(text,2000-prefix.length),flags:0,allowedMentions};
  }
  const heading=textDisplay(`## ${emojiMention(kind==="leave"?emojiler.common.user:emojiler.common.message)} ${test?"Deneme • ":""}${kind==="leave"?"Güle Güle":"Hoş Geldin"}`);
  const info=settings.info?`\n**Üye:** ${safe(member.user.username??member.id)} • ${member.id}\n**Hesap oluşturma:** ${vars.hesap_tarihi}\n**Katılım:** ${vars.katilim_tarihi}\n**Üye sayısı:** ${vars.uye_sayisi}`:"";

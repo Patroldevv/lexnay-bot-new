@@ -96,7 +96,7 @@ export function buildTicketOpenPanel(
     return {
       label: clip(cat.name, 100),
       value: cat.id,
-      description: (cat.description || "Destek talebi oluşturun").slice(0, 100),
+      description: clip(cat.description || "Destek talebi oluşturun", 100),
       emoji
     };
   });
