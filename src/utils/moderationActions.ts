@@ -1416,10 +1416,7 @@ function buildConfirmationEmbed(
           ]
         : [])
     )
-    .setFooter({
-      text: `${pending.moderatorName} • ${formatDateTime(new Date())}`,
-      ...(pending.moderatorAvatarUrl ? { iconURL: pending.moderatorAvatarUrl } : {})
-    });
+    .setFooter({ text: `Lexnay • ${formatDateTime(new Date())}` });
 }
 
 function buildCancelledEmbed(pending: PendingModerationAction): EmbedBuilder {
@@ -1427,10 +1424,7 @@ function buildCancelledEmbed(pending: PendingModerationAction): EmbedBuilder {
     .setColor(0xed4245)
     .setTitle(`${emoji(emojis.reject)} İşlem iptal edildi`)
     .setDescription(`\`${pending.targetId}\` için ${actionLabel(pending.type).toLocaleLowerCase("tr-TR")} işlemi iptal edildi.`)
-    .setFooter({
-      text: `${pending.moderatorName} • ${formatDateTime(new Date())}`,
-      ...(pending.moderatorAvatarUrl ? { iconURL: pending.moderatorAvatarUrl } : {})
-    });
+    .setFooter({ text: `Lexnay • ${formatDateTime(new Date())}` });
 }
 
 function buildCompletedEmbed(
@@ -1457,21 +1451,16 @@ function buildCompletedEmbed(
         ...(result.caseSaved ? [] : ["● Discord işlemi tamamlandı fakat sicil kaydı yazılamadı. Konsolu kontrol et."])
       ].join("\n")
     )
-    .setFooter({
-      text: `${pending.moderatorName} • ${formatDateTime(new Date())}`,
-      ...(pending.moderatorAvatarUrl ? { iconURL: pending.moderatorAvatarUrl } : {})
-    });
+    .setFooter({ text: `Lexnay • ${formatDateTime(new Date())}` });
 }
 
-function buildInfoEmbed(title: string, lines: string[], color: number, footerIconUrl?: string, footerName = "Lexnay"): EmbedBuilder {
+// The footer never names or shows the staff member: these messages can be read by the member they are about.
+function buildInfoEmbed(title: string, lines: string[], color: number, _footerIconUrl?: string, _footerName?: string): EmbedBuilder {
   return new EmbedBuilder()
     .setColor(color)
     .setTitle(`${emoji(color === 0xed4245 ? emojis.reject : emojis.message)} ${title}`)
     .setDescription(lines.map((line) => `● ${line}`).join("\n"))
-    .setFooter({
-      text: `${footerName} • ${formatDateTime(new Date())}`,
-      ...(footerIconUrl ? { iconURL: footerIconUrl } : {})
-    });
+    .setFooter({ text: `Lexnay • ${formatDateTime(new Date())}` });
 }
 
 function buttonRow(...buttons: Record<string, unknown>[]): Record<string, unknown> {

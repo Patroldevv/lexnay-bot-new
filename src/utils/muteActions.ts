@@ -1156,10 +1156,7 @@ function buildInfoEmbed(
     .setColor(color)
     .setTitle(`${color === 0xed4245 ? emojis.reject : emojis.approve} ${title}`)
     .setDescription(lines.map((line) => line.startsWith("●") ? line : `● ${line}`).join("\n"))
-    .setFooter({
-      text: `${footerName ?? actor.username} • ${formatDateTime(new Date())}`,
-      iconURL: actor.displayAvatarURL({ size: 128 })
-    });
+    .setFooter({ text: `${footerName ?? "Lexnay"} • ${formatDateTime(new Date())}` });
 }
 
 function buildMuteUsageEmbed(source: MuteSource, settings: MuteSettings): EmbedBuilder {

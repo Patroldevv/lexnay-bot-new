@@ -992,6 +992,8 @@ test("new accounts are quarantined with journal, isolation, bot attribution and 
   assert.equal(record.moderatorId, f.bot.id); assert.equal(record.metadata.source, "quarantine");
   assert.equal(record.metadata.accountAgeDays, 30); assert.match(record.reason, /10 gün/);
   assert.match(JSON.stringify(f.channels.get(s.channelId).sent), /Hesap İncelemesi/);
+  assert.doesNotMatch(JSON.stringify(f.channels.get(s.channelId).sent), /● Yetkili:/, "the member in jail never sees who acted");
+  assert.match(JSON.stringify(f.channels.get(s.logChannelId).sent), /● Yetkili:/, "staff still see it in the log channel");
   const logPayload = JSON.stringify(f.channels.get(s.logChannelId).sent);
   assert.match(logPayload, /Yeni Hesap Karantinası/);
   assert.match(logPayload, /Hesap Açılışı/);

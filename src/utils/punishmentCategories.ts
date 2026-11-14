@@ -1049,7 +1049,7 @@ export async function buildCategorySelectPayload(
       `Seçilen kategoride kullanıcının geçmiş ihlalleri otomatik taranır ve **ceza zincirindeki sıradaki yaptırım** belirlenir.`
     ].join("\n")),
     separator(),
-    textDisplay(`-# ${clean(guild.name)} • Yetkili: ${clean(actor.username)} • 10 dakika geçerlidir`)
+    textDisplay(`-# ${clean(guild.name)} • 10 dakika geçerlidir`)
   ];
 
   const idPrefix = `${customIdPrefix}:${sessionId}`;
@@ -1114,7 +1114,6 @@ export async function buildCategoryExecuteConfirmationPayload(
     `● **İhlal Edilen Kategori:** **${category.name}** (\`${category.id}\`)`,
     `● **İhlal Sayısı:** **${infractionCount}. İhlal**`,
     `● **Uygulanacak Ceza:** ${emojiMention(actionEmoji(escalationStep.action))} **${actionName}${dur}**`,
-    `● **Yetkili:** <@${actor.id}>`,
     customReason ? `● **Ek Sebep:**\`\`\`${customReason}\`\`\`` : ""
   ];
 
@@ -1523,7 +1522,6 @@ export async function handleCategoryComponent(
                   `● **Kategori:** **${category.name}** (${escalation.nextInfractionCount}. İhlal)`,
                   `● **Yaptırım:** ${emojiMention(actionEmoji(step.action))} **${actionDisplayName(step.action)}**${step.durationMs ? ` (${formatDurationText(step.durationMs)})` : ""}`,
                   `● **Ceza ID:** \`#${caseNumber}\` • **Global ID:** \`#${globalCaseNumber}\``,
-                  `● **Yetkili:** <@${interaction.user.id}>`
                 ].join("\n")),
                 separator(),
                 textDisplay(`-# ${clean(guild.name)} • Moderasyon Sistemi`),

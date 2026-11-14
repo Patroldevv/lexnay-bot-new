@@ -85,3 +85,15 @@ test('pending deliveries are not retried, guild keys are isolated, and bot accou
  assert.equal(b.sent.length, 1);
  assert.equal((await dm.sendModerationDm(b.guild, input('other-test', { test: true }))).status, 'skipped');
 });
+
+test('the member is never told which staff member acted, in the default or in saved templates', async () => {
+ const f = fixture('840000000000000012');
+ const actorId = '850000000000000099';
+ const withActor = input('anon', { actorId });
+ const rendered = JSON.stringify(dm.renderModerationDm(f.guild, dm.defaultModerationDmTemplate, withActor));
+ assert.ok(!rendered.includes(actorId), 'the default template does not carry the actor');
+ assert.ok(!/Yetkili:/.test(rendered), 'and has no staff line');
+ const legacy = JSON.stringify(dm.renderModerationDm(f.guild, 'İşlemi yapan: {yetkili}', withActor));
+ assert.ok(!legacy.includes(actorId), 'a saved template that still uses {yetkili} stays anonymous');
+ assert.match(legacy, /Sunucu yetkilisi/);
+});

@@ -457,7 +457,9 @@ async function announceJail(guild: Guild, entry: JailEntry, settings: JailSettin
     const accountCreated = metadataTimestamp(record.metadata.accountCreatedAt);
     const joinedAt = metadataTimestamp(record.metadata.joinedAt);
     const quarantineLimit = typeof record.metadata.accountAgeDays === "number" ? record.metadata.accountAgeDays : null;
-    const description = [`● Kullanıcı: <@${entry.userId}> • \`${entry.userId}\``, `● Yetkili: <@${actorId}>`,
+    // Staff see who acted in the log channel; the member in jail never does.
+    const staffLine = `● Yetkili: <@${actorId}>`;
+    const description = [`● Kullanıcı: <@${entry.userId}> • \`${entry.userId}\``, staffLine,
       `● Sebep: ${escapeMarkdown(action === "jail" ? record.reason : entry.releaseReason ?? "Süre doldu")}`,
       `● Ceza: **#${record.caseNumber}** • Global ID: **#${record.globalCaseNumber}**`,
       ...(action === "jail" ? [`● Bitiş: ${entry.expiresAt ? `<t:${Math.floor(entry.expiresAt.getTime() / 1000)}:F> (<t:${Math.floor(entry.expiresAt.getTime() / 1000)}:R>)` : "Süresiz"}`] : []),
@@ -469,7 +471,7 @@ async function announceJail(guild: Guild, entry: JailEntry, settings: JailSettin
     const embed = jailEmbed(user, `${emojiMention(action === "jail" ? emojiler.protection.shield : emojiler.common.approve)} ${action === "jail" ? quarantined ? "Yeni Hesap Karantinası" : "Jail Uygulandı" : "Jail Kaldırıldı"}`, description, action === "jail" ? 0xed4245 : 0x2ecc71);
     await sendJailChannel(guild, settings.logChannelId, embed);
     if (action === "jail") {
-      const notice = jailEmbed(user, quarantined ? "Hesap İncelemesi" : "Jail Bildirimi", `${description}\n\n${quarantined ? "Hesabın yeni olduğu için otomatik olarak bu alana alındın. Yetkililer hesabını inceleyip karantinayı kaldırabilir. Bu kanaldan onlarla iletişim kurabilirsin." : escapeMarkdown(settings.notice)}`, 0xed4245);
+      const notice = jailEmbed(guild.client.user!, quarantined ? "Hesap İncelemesi" : "Jail Bildirimi", `${description.replace(`${staffLine}\n`, "")}\n\n${quarantined ? "Hesabın yeni olduğu için otomatik olarak bu alana alındın. Yetkililer hesabını inceleyip karantinayı kaldırabilir. Bu kanaldan onlarla iletişim kurabilirsin." : escapeMarkdown(settings.notice)}`, 0xed4245);
       if (settings.imageUrl) notice.setImage(settings.imageUrl);
       await sendJailChannel(guild, settings.channelId, notice);
     }

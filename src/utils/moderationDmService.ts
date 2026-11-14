@@ -5,7 +5,9 @@ import { emojiler, emojiMention } from "../emojiler.js";
 import { queueGuildLog } from "./guildLogDelivery.js";
 import { logger } from "./logger.js";
 
-export const defaultModerationDmTemplate = "**{sunucu}**\nİşlem: **{islem}**\nDurum: **{durum}**\nSebep: {sebep}\nSüre: {sure}\nYetkili: {yetkili}\nTarih: {tarih}";
+export const defaultModerationDmTemplate = "**{sunucu}**\nİşlem: **{islem}**\nDurum: **{durum}**\nSebep: {sebep}\nSüre: {sure}\nTarih: {tarih}";
+/** The member who is punished never sees which staff member acted; {yetkili} stays valid in saved templates. */
+export const anonymousStaff = "Sunucu yetkilisi";
 export const moderationDmVariables = ["sunucu", "uye", "yetkili", "islem", "sebep", "sure", "durum", "tarih", "ceza_id"] as const;
 export interface ModerationDmSettings { enabled: boolean; template: string; revision: number }
 export interface ModerationDmInput {
@@ -48,7 +50,7 @@ function duration(ms: number | null | undefined): string {
   return chunks.join(" ");
 }
 export function renderModerationDm(guild: Pick<Guild, "name">, template: string, input: ModerationDmInput) {
-  const vars: Record<string, string> = { sunucu: guild.name.slice(0, 100), uye: `<@${input.targetId}>`, yetkili: `<@${input.actorId}>`, islem: actionNames[input.action] ?? input.action.slice(0, 60), sebep: input.reason.slice(0, 1000), sure: duration(input.durationMs), durum: input.phase === "before" ? "Uygulanacak — işlem öncesi bildirim" : input.action.startsWith("un") ? "Kaldırıldı" : "Uygulandı", tarih: `<t:${Math.floor(Date.now() / 1000)}:F>`, ceza_id: input.caseNumber ? `#${input.caseNumber}` : "Henüz oluşmadı / bilinmiyor" };
+  const vars: Record<string, string> = { sunucu: guild.name.slice(0, 100), uye: `<@${input.targetId}>`, yetkili: anonymousStaff, islem: actionNames[input.action] ?? input.action.slice(0, 60), sebep: input.reason.slice(0, 1000), sure: duration(input.durationMs), durum: input.phase === "before" ? "Uygulanacak — işlem öncesi bildirim" : input.action.startsWith("un") ? "Kaldırıldı" : "Uygulandı", tarih: `<t:${Math.floor(Date.now() / 1000)}:F>`, ceza_id: input.caseNumber ? `#${input.caseNumber}` : "Henüz oluşmadı / bilinmiyor" };
   const body = template.replace(/\{([^{}\n]+)\}/g, (token, key: string) => vars[key] ?? token).slice(0, 3500);
   const stage = input.test ? "Deneme" : input.phase === "before" ? "İşlem Öncesi — Uygulanacak" : "İşlem Sonrası";
   return { flags: componentsV2Flags, components: [container(textDisplay(`## ${emojiMention(emojiler.common.message)} Ceza Bildirimi — ${stage}`), textDisplay(body))], allowedMentions: { parse: [] } };
