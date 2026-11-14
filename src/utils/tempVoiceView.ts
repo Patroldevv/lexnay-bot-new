@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { ButtonStyle, ComponentType } from "discord.js";
 import { emojiMention, emojiObject, emojiler, type LexnayEmoji } from "../emojiler.js";
 import { componentsV2Flags, container, textDisplay } from "./componentsV2.js";
@@ -31,7 +32,7 @@ export function roomPanelPayload(view: RoomView) {
   return {
     flags: componentsV2Flags, allowedMentions: { parse: [] as never[] },
     components: [container(
-      textDisplay(`## ${icon} ${view.name.slice(0, 80)}`), textDisplay(text),
+      textDisplay(`## ${icon} ${clip(view.name, 80)}`), textDisplay(text),
       row(button(view, "rename", "İsim", emojiler.common.edit), button(view, "limit", "Limit", emojiler.common.user),
         button(view, "lock", view.locked ? "Kilidi Aç" : "Kilitle", view.locked ? emojiler.common.approve : emojiler.common.warning, view.locked ? ButtonStyle.Success : ButtonStyle.Secondary),
         button(view, "hide", view.hidden ? "Göster" : "Gizle", emojiler.common.search), button(view, "info", "Bilgi", emojiler.common.list)),

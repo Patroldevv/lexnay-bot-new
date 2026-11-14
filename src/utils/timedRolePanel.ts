@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { randomBytes } from "node:crypto";
 import { MessageFlags, escapeMarkdown, type Message, type ChatInputCommandInteraction, type Interaction, type Guild } from "discord.js";
 import { container, textDisplay, componentsV2Flags } from "./componentsV2.js";
@@ -23,15 +24,15 @@ async function render(guild: Guild,token: string,s: Session) {
   const pages = Math.max(1,Math.ceil(roles.length/60));s.page=Math.max(0,Math.min(s.page,pages-1));
   s.offered=roles.slice(s.page*60,s.page*60+60).map(r=>r.id);
   body.push(textDisplay(`Rol seçimi • Sayfa ${s.page+1}/${pages}\nHer listede en fazla 15 rol bulunur. Seçiminiz sayfa değiştirirken korunur.`));
-  for(let i=0;i<4;i++) { const chunk=roles.slice(s.page*60+i*15,s.page*60+i*15+15);if(chunk.length) body.push(row({type:3,custom_id:id(token,s,`role-${i}`),placeholder:`Rol seç (${i*15+1}–${i*15+chunk.length})`,min_values:1,max_values:1,options:chunk.map(r=>({label:r.name.slice(0,100),value:r.id,description:`ID: ${r.id}`,default:r.id===s.role}))})); }
+  for(let i=0;i<4;i++) { const chunk=roles.slice(s.page*60+i*15,s.page*60+i*15+15);if(chunk.length) body.push(row({type:3,custom_id:id(token,s,`role-${i}`),placeholder:`Rol seç (${i*15+1}–${i*15+chunk.length})`,min_values:1,max_values:1,options:chunk.map(r=>({label:clip(r.name, 100),value:r.id,description:`ID: ${r.id}`,default:r.id===s.role}))})); }
   if(!roles.length) body.push(textDisplay("Yönetebileceğiniz rol bulunamadı."));
   body.push(row(button(token,s,"prev","Önceki","list",s.page===0),button(token,s,"next","Sonraki","list",s.page>=pages-1),button(token,s,"main","Geri")));
  } else if(s.view === "list") {
   const records=listTimedRoles(guild.id),pages=Math.max(1,Math.ceil(records.length/10));s.page=Math.max(0,Math.min(s.page,pages-1));
   const page=records.slice(s.page*10,s.page*10+10);s.records=page.map(r=>({user:r.user_id,role:r.role_id,version:r.version}));
   if(!page.some(r=>`${r.user_id}/${r.role_id}/${r.version}`===s.selected)) s.selected="";
-  body.push(textDisplay(`### Aktif kayıtlar (${records.length}) • ${s.page+1}/${pages}\n${page.map((r,i)=>`${i+1}. <@${r.user_id}> → <@&${r.role_id}> • <t:${Math.floor(r.expires_at/1000)}:R>\nDurum: ${r.state}${r.issue ? ` • ${clean(r.issue.slice(0,120))}` : ""}`).join("\n") || "Kayıt bulunmuyor."}`));
-  if(page.length) body.push(row({type:3,custom_id:id(token,s,"record"),placeholder:"İşlem yapılacak kaydı seç",options:page.map((r,i)=>({label:`${guild.members.cache.get(r.user_id)?.user.username ?? r.user_id} • ${guild.roles.cache.get(r.role_id)?.name ?? r.role_id}`.slice(0,100),value:String(i),default:`${r.user_id}/${r.role_id}/${r.version}`===s.selected}))}));
+  body.push(textDisplay(`### Aktif kayıtlar (${records.length}) • ${s.page+1}/${pages}\n${page.map((r,i)=>`${i+1}. <@${r.user_id}> → <@&${r.role_id}> • <t:${Math.floor(r.expires_at/1000)}:R>\nDurum: ${r.state}${r.issue ? ` • ${clean(clip(r.issue, 120))}` : ""}`).join("\n") || "Kayıt bulunmuyor."}`));
+  if(page.length) body.push(row({type:3,custom_id:id(token,s,"record"),placeholder:"İşlem yapılacak kaydı seç",options:page.map((r,i)=>({label:clip(`${guild.members.cache.get(r.user_id)?.user.username ?? r.user_id} • ${guild.roles.cache.get(r.role_id)?.name ?? r.role_id}`,100),value:String(i),default:`${r.user_id}/${r.role_id}/${r.version}`===s.selected}))}));
   body.push(row(button(token,s,"update","Süreyi Güncelle","edit",!s.selected),button(token,s,"end","Erken Sonlandır","reject",!s.selected)));
   body.push(row(button(token,s,"prev","Önceki","list",s.page===0),button(token,s,"next","Sonraki","list",s.page>=pages-1),button(token,s,"refresh","Yenile","refresh"),button(token,s,"main","Geri")));
  } else {

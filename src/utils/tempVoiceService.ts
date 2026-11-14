@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { ChannelType, OverwriteType, PermissionFlagsBits as P, type Guild, type GuildMember, type VoiceBasedChannel, type VoiceChannel, type VoiceState } from "discord.js";
 import type { LexnayClient } from "../client/LexnayClient.js";
 import { hitCooldown } from "./cooldown.js";
@@ -29,7 +30,7 @@ const fail = (message: string): Result => ({ ok: false, message });
 /** Channel names: no mentions, control or invisible characters, at most 100 characters. */
 const invisibleCharacters = new RegExp("[\\u0000-\\u001F\\u007F\\u200B-\\u200F\\u2028-\\u202F\\u2060\\uFEFF]", "g");
 export function sanitizeRoomName(input: string, fallback = "Özel Oda"): string {
-  const cleaned = input.replace(invisibleCharacters, "").replace(/[@<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 100).trim();
+  const cleaned = clip(input.replace(invisibleCharacters, "").replace(/[@<>]/g, "").replace(/\s+/g, " ").trim(), 100).trim();
   return cleaned || fallback;
 }
 

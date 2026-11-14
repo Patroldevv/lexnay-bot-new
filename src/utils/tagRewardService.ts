@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { PermissionFlagsBits as P, type Guild, type GuildMember } from "discord.js";
 import { sqlite } from "../database/index.js";
 import { componentsV2Flags, infoPanel } from "./componentsV2.js";
@@ -72,7 +73,7 @@ async function serialize<T>(key: string, work: () => Promise<T>): Promise<T> {
 }
 
 function safeTag(value: string): string {
-  return value.replace(/[@*_`~<>]/g, "").slice(0, 16);
+  return clip(value.replace(/[@*_`~<>]/g, ""), 16);
 }
 
 async function announce(member: GuildMember, settings: TagRewardSettings, tag: string): Promise<void> {

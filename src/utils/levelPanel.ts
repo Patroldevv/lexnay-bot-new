@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { createRankCard } from "./rankCard.js";
 import { levelThreshold } from "./levelCurve.js";
 import { logger } from "./logger.js";
@@ -179,7 +180,7 @@ async function renderPicker(guild: Guild, token: string, s: Session) {
     s.shown.push(options.map(choice => choice.id));
     const first = s.selectionPage * 60 + group * 15 + 1;
     controls.push(row({ type: 3, custom_id: id(`choose-${group}`), placeholder: `${first}–${first + options.length - 1}: ${view === "rewards" ? "Düzenlenecek ödülü seçin" : "Seçimleri düzenleyin"}`, min_values: multi ? 0 : 1, max_values: multi ? options.length : 1,
-      options: options.map(choice => ({ label: choice.name.slice(0, 100), value: choice.id, description: view === "rewards" ? "Rolü değiştir veya ödülü kaldır" : `ID: ${choice.id}`, default: selected.includes(choice.id) })) }));
+      options: options.map(choice => ({ label: clip(choice.name, 100), value: choice.id, description: view === "rewards" ? "Rolü değiştir veya ödülü kaldır" : `ID: ${choice.id}`, default: selected.includes(choice.id) })) }));
   }
   controls.push(row(button(id("picker-prev"), "Önceki", 2, s.selectionPage === 0), button(id("picker-refresh"), "Listeyi Yenile"), button(id("picker-next"), "Sonraki", 2, s.selectionPage === pages - 1)));
   if (view === "rewards") controls.push(row(button(id("reward-add"), "Ödül Ekle")));
@@ -211,7 +212,7 @@ export async function confirmLevelAdjustment(source: Source, target: string, act
   if (!["xp-ver", "xp-al", "sıfırla"].includes(action) || !Number.isSafeInteger(amount) || amount < 0 || amount > 1_000_000) { await source.reply(levelPayload("Geçersiz İşlem", "XP miktarı 0–1.000.000 arası tam sayı olmalıdır.") as never); return; }
   const member = source.guild ? await source.guild.members.fetch(target).catch(() => null) : null;
   if (!member || member.user.bot) { await source.reply(levelPayload("Geçersiz Hedef", "Hedef sunucudaki bir insan üye olmalıdır. Botlara XP işlemi uygulanamaz.") as never); return; }
-  await open(source, "confirm", target, 0, { action, amount, reason: reason.slice(0, 300) });
+  await open(source, "confirm", target, 0, { action, amount, reason: clip(reason, 300) });
 }
 const input = (id: string, label: string, value = "") => ({ type: 1, components: [{ type: 4, custom_id: id, label, style: id === "notice" ? 2 : 1, required: true, value, max_length: id === "notice" ? 1000 : 100 }] });
 export async function handleLevelComponent(interaction: Interaction, _client: LexnayClient) {

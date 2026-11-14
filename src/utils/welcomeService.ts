@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { randomUUID } from "node:crypto";
 import { ChannelType, PermissionFlagsBits as P, escapeMarkdown, type Guild, type GuildMember, type PartialGuildMember } from "discord.js";
 import { sqlite } from "../database/index.js";
@@ -53,9 +54,9 @@ export async function welcomeChannel(guild:Guild,id:string,actorId?:string) {
 const safe=(value:string)=>escapeMarkdown(value).replace(/@/g,"@\u200b");
 const date=(value:number|null|undefined)=>value&&Number.isFinite(value)?`<t:${Math.floor(value/1000)}:F>`:"Bilinmiyor";
 export function renderWelcomeCard(settings:WelcomeConfig,member:WelcomeMember,kind:WelcomeKind,test=false) {
- const vars:Record<string,string>={uye:`<@${member.id}>`,uye_adi:safe((member.user.username??"Bilinmeyen kullanıcı").slice(0,100)),uye_id:member.id,sunucu:safe(member.guild.name.slice(0,100)),uye_sayisi:String(member.guild.memberCount??0),hesap_tarihi:date(member.user.createdTimestamp),katilim_tarihi:date(member.joinedTimestamp)};
+ const vars:Record<string,string>={uye:`<@${member.id}>`,uye_adi:safe(clip(member.user.username??"Bilinmeyen kullanıcı",100)),uye_id:member.id,sunucu:safe(clip(member.guild.name, 100)),uye_sayisi:String(member.guild.memberCount??0),hesap_tarihi:date(member.user.createdTimestamp),katilim_tarihi:date(member.joinedTimestamp)};
  const template=kind==="leave"?settings.leaveTemplate:kind==="dm"?settings.dmTemplate:settings.joinTemplate;
- const text=template.replace(/\{([^{}\n]+)\}/g,(token,key:string)=>Object.hasOwn(vars,key)?vars[key]!:token).slice(0,2600);
+ const text=clip(template.replace(/\{([^{}\n]+)\}/g,(token,key:string)=>Object.hasOwn(vars,key)?vars[key]!:token),2600);
  const allowedMentions={parse:[] as never[],users:!test&&kind==="join"&&settings.mention?[member.id]:[],repliedUser:false};
  if(settings.format==="text"){
   const prefix=test?`Deneme • ${kind==="leave"?"Güle Güle":"Hoş Geldin"}\n`:"";
@@ -67,7 +68,7 @@ export function renderWelcomeCard(settings:WelcomeConfig,member:WelcomeMember,ki
  const body:Record<string,unknown>[]=[heading],details=textDisplay(text+info);
  const avatar=member.user.displayAvatarURL({size:256});
  if(settings.avatar&&avatar)body.push(section(thumbnail(avatar,"Üye avatarı"),details));else body.push(details);
- body.push(textDisplay(`-# ${safe(member.guild.name.slice(0,100))} • Karşılama Sistemi${test?" • Gerçek katılım/ayrılma değildir":""}`));
+ body.push(textDisplay(`-# ${safe(clip(member.guild.name, 100))} • Karşılama Sistemi${test?" • Gerçek katılım/ayrılma değildir":""}`));
  return {flags:componentsV2Flags,components:[{...container(...body),accent_color:settings.color}],allowedMentions};
 }
 export function welcomeLastIssue(guildId:string) {
@@ -98,7 +99,7 @@ async function deliver(member:WelcomeMember,kind:WelcomeKind,eventKey:string,tes
   attempted=true;
   if(kind==="dm")await member.user.send(card as never);else await destination!.send(card as never);
   finish(guild.id,id,"sent","Gönderildi.");return {status:"sent",message:"Gönderildi."};
- }catch(error){const code=Number((error as {code?:number})?.code),message=code===50007?"DM gönderilemiyor: gizlilik, engelleme veya erişim kısıtı olabilir.":error instanceof Error?error.message.slice(0,500):"Discord/API gönderimi başarısız.";const status=attempted&&!Number.isFinite(code)?"pending":"failed",detail=status==="pending"?`Gönderim sonucu belirsiz: ${message}. Otomatik tekrar gönderilmez.`:message;finish(guild.id,id,status,detail,Number.isFinite(code)?code:null);logger.warn(`Karşılama (${guild.id}/${member.id}/${target}): ${detail}${Number.isFinite(code)?` (${code})`:""}`);return {status,message:detail};}
+ }catch(error){const code=Number((error as {code?:number})?.code),message=code===50007?"DM gönderilemiyor: gizlilik, engelleme veya erişim kısıtı olabilir.":error instanceof Error?clip(error.message, 500):"Discord/API gönderimi başarısız.";const status=attempted&&!Number.isFinite(code)?"pending":"failed",detail=status==="pending"?`Gönderim sonucu belirsiz: ${message}. Otomatik tekrar gönderilmez.`:message;finish(guild.id,id,status,detail,Number.isFinite(code)?code:null);logger.warn(`Karşılama (${guild.id}/${member.id}/${target}): ${detail}${Number.isFinite(code)?` (${code})`:""}`);return {status,message:detail};}
 }
 let lastPrune=0;
 function prune() {
@@ -139,7 +140,7 @@ export async function handleWelcomeEvent(member:WelcomeMember,kind:"join"|"leave
   if(kind==="join"&&settings.dmEnabled&&!current.user.bot)await deliver(current,"dm",key,false,undefined,session);
   finish(member.guild.id,key,"processed","Olay işlendi; kanal/DM sonuçları ayrı kayıtlarda.");
  }catch(error){
-  if(key)try{const code=Number((error as {code?:number})?.code);finish(member.guild.id,key,"failed",error instanceof Error?error.message.slice(0,500):"Üye/olay bilgisi doğrulanamadı.",Number.isFinite(code)?code:null);}catch{/* Terminal log remains available on database failure. */}
+  if(key)try{const code=Number((error as {code?:number})?.code);finish(member.guild.id,key,"failed",error instanceof Error?clip(error.message, 500):"Üye/olay bilgisi doğrulanamadı.",Number.isFinite(code)?code:null);}catch{/* Terminal log remains available on database failure. */}
   logger.error(`Karşılama olayı tamamlanamadı (${member.guild.id}/${member.id}).`,error);
  }
 }

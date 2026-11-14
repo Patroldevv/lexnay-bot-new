@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import {
   escapeMarkdown,
   type GuildMember,
@@ -59,7 +60,7 @@ export async function setAfk(
   originalNickname?: string | null,
   originalGuildId?: string | null
 ): Promise<AfkData> {
-  const normalizedReason = reasonInput?.trim() ? reasonInput.trim().slice(0, 250) : "Belirtilmedi";
+  const normalizedReason = reasonInput?.trim() ? clip(reasonInput.trim(), 250) : "Belirtilmedi";
   const now = Date.now();
 
   const data: AfkData = {
@@ -127,7 +128,7 @@ export async function applyAfkNickname(member: GuildMember): Promise<string | nu
       return currentName;
     }
 
-    const targetNick = `[AFK] ${currentName}`.slice(0, 32);
+    const targetNick = clip(`[AFK] ${currentName}`, 32);
     await member.setNickname(targetNick, "AFK moduna girdi.");
     return currentName;
   } catch (error) {
@@ -159,10 +160,10 @@ export async function restoreAfkNickname(member: GuildMember, originalNickname?:
 
     let targetNick: string | null = null;
     if (originalNickname) {
-      targetNick = originalNickname === member.user?.username ? null : originalNickname.slice(0, 32);
+      targetNick = originalNickname === member.user?.username ? null : clip(originalNickname, 32);
     } else {
       const cleaned = currentNick.replace(/^\[AFK\]\s*/i, "").trim();
-      targetNick = cleaned === member.user?.username || cleaned.length === 0 ? null : cleaned.slice(0, 32);
+      targetNick = cleaned === member.user?.username || cleaned.length === 0 ? null : clip(cleaned, 32);
     }
 
     await member.setNickname(targetNick, "AFK modundan çıktı.");

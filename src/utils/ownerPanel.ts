@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { eq } from "drizzle-orm";
 import {
   ButtonStyle,
@@ -1193,7 +1194,7 @@ function escapeMarkdown(value: string): string {
 }
 
 function truncateEmbedValue(value: string): string {
-  return value.length > 1024 ? `${value.slice(0, 1021)}...` : value;
+  return value.length > 1024 ? `${clip(value, 1021)}...` : value;
 }
 
 function buildLogForumsAlreadySetupPanel(settings: OwnerPanelSettings): Record<string, unknown>[] {
@@ -1551,7 +1552,7 @@ function formatDataValue(value: unknown): string {
 
 function formatInlineValue(value: unknown): string {
   if (typeof value === "string") {
-    return value.replace(/\s+/g, " ").trim().slice(0, 180) || "Yok";
+    return clip(value.replace(/\s+/g, " ").trim(), 180) || "Yok";
   }
 
   if (typeof value === "number" || typeof value === "boolean") {
@@ -1562,7 +1563,7 @@ function formatInlineValue(value: unknown): string {
     return "Yok";
   }
 
-  return JSON.stringify(value).slice(0, 180);
+  return clip(JSON.stringify(value), 180);
 }
 
 function formatRoleList(value: unknown): string {

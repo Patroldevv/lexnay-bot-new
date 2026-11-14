@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { randomBytes } from "node:crypto";
 import { MessageFlags, PermissionFlagsBits as P, type Guild, type Interaction, type Message, type ChatInputCommandInteraction } from "discord.js";
 import { emojiObject, emojiler } from "../emojiler.js";
@@ -32,7 +33,7 @@ async function render(guild: Guild, token: string, s: Session) {
     const panels = listRolePanels(guild.id), pages = Math.max(1, Math.ceil(panels.length / 5));
     s.page = Math.max(0, Math.min(s.page, pages - 1));
     const page = panels.slice(s.page * 5, s.page * 5 + 5), controls: Record<string, unknown>[] = [];
-    if (page.length) controls.push(roleRow({ type: 3, custom_id: cid(token, s, "select-panel"), placeholder: "Düzenlenecek paneli seçin", options: page.map(p => ({ label: p.draft.name.slice(0, 100), value: p.id, description: `${p.draft.kind === "menu" ? "Menü" : "Buton"} | ${p.active ? "Yayında" : "Kapalı/taslak"} | ${p.draft.roleIds.length} rol`, emoji: emojiObject(emojiler.common.user) })) }));
+    if (page.length) controls.push(roleRow({ type: 3, custom_id: cid(token, s, "select-panel"), placeholder: "Düzenlenecek paneli seçin", options: page.map(p => ({ label: clip(p.draft.name, 100), value: p.id, description: `${p.draft.kind === "menu" ? "Menü" : "Buton"} | ${p.active ? "Yayında" : "Kapalı/taslak"} | ${p.draft.roleIds.length} rol`, emoji: emojiObject(emojiler.common.user) })) }));
     s.shown = [page.map(p => p.id)];
     controls.push(roleRow(b("new-menu", "Menü Paneli Oluştur", "approve", 1), b("new-buttons", "Buton Paneli Oluştur", "approve", 1)));
     controls.push(roleRow(b("prev", "Önceki", "list", 2, s.page === 0), b("refresh", "Yenile", "refresh"), b("next", "Sonraki", "list", 2, s.page === pages - 1)));
@@ -50,7 +51,7 @@ async function render(guild: Guild, token: string, s: Session) {
     for (let group = 0; group < 4; group++) {
       const entries = page.slice(group * 15, group * 15 + 15); if (!entries.length) break;
       s.shown.push(entries.map(e => e.id));
-      controls.push(roleRow({ type: 3, custom_id: cid(token, s, `choose-${group}`), placeholder: `${s.page * 60 + group * 15 + 1}–${s.page * 60 + group * 15 + entries.length}: ${titles[view]}`, min_values: multi ? 0 : 1, max_values: multi ? entries.length : 1, options: entries.map(e => ({ label: e.name.slice(0, 100), value: e.id, default: selected.includes(e.id), emoji: emojiObject(multi ? emojiler.common.user : emojiler.common.channel) })) }));
+      controls.push(roleRow({ type: 3, custom_id: cid(token, s, `choose-${group}`), placeholder: `${s.page * 60 + group * 15 + 1}–${s.page * 60 + group * 15 + entries.length}: ${titles[view]}`, min_values: multi ? 0 : 1, max_values: multi ? entries.length : 1, options: entries.map(e => ({ label: clip(e.name, 100), value: e.id, default: selected.includes(e.id), emoji: emojiObject(multi ? emojiler.common.user : emojiler.common.channel) })) }));
     }
     controls.push(roleRow(b("prev", "Önceki", "list", 2, s.page === 0), b("refresh", "Listeyi Yenile", "refresh"), b("next", "Sonraki", "list", 2, s.page === pages - 1)));
     controls.push(roleRow(b("clear-selection", "Seçimleri Temizle", "reject", 4), b("home", "Panele Dön", "list")));

@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { moderationDmEntryButton, moderationDmEntryRow } from "./moderationDmEntry.js";
 import { linkModerationDmCase, sendModerationDm } from "./moderationDmService.js";
 import { randomUUID } from "node:crypto";
@@ -756,7 +757,7 @@ export async function buildCategoryManagementPayload(
           custom_id: `${idPrefix}:select-manage-cat`,
           placeholder: "Kategori detaylarını ve kademelerini incele...",
           options: categories.slice(0, 25).map((c) => ({
-            label: c.name.length > 25 ? c.name.slice(0, 25) : c.name,
+            label: c.name.length > 25 ? clip(c.name, 25) : c.name,
             value: c.id,
             description: `${c.enabled ? "Aktif" : "Pasif"} • ${c.ladder.length} Kademe: ${formatLadderSummary(c.ladder)}`.slice(0, 50)
           }))
@@ -912,7 +913,7 @@ export async function showCategoryDetailPanel(
     return;
   }
 
-  const sessionId = randomUUID().slice(0, 12);
+  const sessionId = clip(randomUUID(), 12);
   const session: CategorySession = {
     id: sessionId,
     guildId: guild.id,
@@ -964,7 +965,7 @@ export async function showCategoryManagementPanel(
 
   const categories = await getPunishmentCategories(guild.id);
   const requireCat = await isCategoryRequired(guild.id);
-  const sessionId = randomUUID().slice(0, 12);
+  const sessionId = clip(randomUUID(), 12);
 
   const session: CategorySession = {
     id: sessionId,
@@ -1022,13 +1023,13 @@ export async function buildCategorySelectPayload(
       const prevCount = await getCategoryInfractionCount(guild.id, targetUser.id, cat.id);
       const escalation = calculateEscalation(cat, prevCount);
       const dur = escalation.step.durationMs ? ` (${formatDurationText(escalation.step.durationMs)})` : "";
-      const label = cat.name.length > 25 ? cat.name.slice(0, 25) : cat.name;
+      const label = cat.name.length > 25 ? clip(cat.name, 25) : cat.name;
       const desc = `Sıradaki: ${escalation.nextInfractionCount}. İhlal ➔ ${actionDisplayName(escalation.step.action)}${dur}`;
 
       return {
         label,
         value: cat.id,
-        description: desc.length > 50 ? desc.slice(0, 50) : desc
+        description: desc.length > 50 ? clip(desc, 50) : desc
       };
     })
   );

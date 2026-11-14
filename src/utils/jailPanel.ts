@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { moderationDmEntryRow } from "./moderationDmEntry.js";
 import { randomUUID } from "node:crypto";
 import { ButtonStyle, ChannelType, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder, PermissionFlagsBits as P, escapeMarkdown,
@@ -212,7 +213,7 @@ export async function buildJailPanel(guild: NonNullable<JailSource["guild"]>, ac
         `**Karantina:** ${settings.quarantineEnabled ? settings.enabled && settings.ready ? `Aktif • hesap yaşı ${settings.quarantineDays} günden düşük olan yeni katılımlar` : "Beklemede • jail kapalı veya kurulum hazır değil" : "Kapalı"}`
       ].join("\n"))
     ];
-    if (settings.issue) body.push(textDisplay(`### ${emojiMention(emojiler.protection.warning)} Kontrol Gerekiyor\n${clean(settings.issue).slice(0, 1000)}`));
+    if (settings.issue) body.push(textDisplay(`### ${emojiMention(emojiler.protection.warning)} Kontrol Gerekiyor\n${clip(clean(settings.issue), 1000)}`));
     if (entries.some((entry) => entry.issue)) body.push(textDisplay(`### ${emojiMention(e.list)} Bekleyen İşlemler\nTamamlanamayan ceza işlemleri var. Aktif Cezalar bölümünü kontrol et.`));
     controls = [row(
       button(s, "toggle", settings.enabled ? "Aktif" : "Kapalı", settings.enabled ? e.active : e.reject, settings.enabled ? ButtonStyle.Success : ButtonStyle.Secondary, !settings.ready),
@@ -247,7 +248,7 @@ export async function buildJailPanel(guild: NonNullable<JailSource["guild"]>, ac
       .filter((id): id is string => !!id && id !== guild.id && !!currentRoles.get(id) && !currentRoles.get(id)!.managed);
     const options = [...currentRoles.values()].filter((role) => role.id !== guild.id && !role.managed)
       .sort((a, b) => b.comparePositionTo(a) || a.id.localeCompare(b.id))
-      .map((role) => ({ label: role.name.slice(0, 100), value: role.id, description: `ID: ${role.id}` }));
+      .map((role) => ({ label: clip(role.name, 100), value: role.id, description: `ID: ${role.id}` }));
     const page = selectionRows(s, options, selected, labels[target], target === "staff");
     body = [textDisplay([
       `## ${emojiMention(e.moderationUser)} Jail Rolleri`,
@@ -265,8 +266,8 @@ export async function buildJailPanel(guild: NonNullable<JailSource["guild"]>, ac
     const currentChannels = await guild.channels.fetch();
     const options = [...currentChannels.values()].filter((channel) => channel?.type === ChannelType.GuildText)
       .sort((a, b) => (a.parent?.position ?? -1) - (b.parent?.position ?? -1) || (a.parentId ?? "").localeCompare(b.parentId ?? "") || a.position - b.position || a.id.localeCompare(b.id))
-      .map((channel) => ({ label: channel.name.slice(0, 100), value: channel.id,
-        description: `${channel.parent?.name.slice(0, 60) ?? "Kategorisiz"} • ID: ${channel.id}` }));
+      .map((channel) => ({ label: clip(channel.name, 100), value: channel.id,
+        description: `${clip(channel.parent?.name ?? "Kategorisiz", 60)} • ID: ${channel.id}` }));
     const page = selectionRows(s, options, selected ? [selected] : [], labels[target]);
     body = [textDisplay([
       `## ${emojiMention(e.channel)} Jail Kanalları`,
@@ -335,7 +336,7 @@ export async function buildJailPanel(guild: NonNullable<JailSource["guild"]>, ac
         `### <@${entry.userId}>`,
         `● Durum: ${entry.status === "active" ? "Aktif" : entry.status === "releasing" ? "Rol iadesi bekliyor" : "Uygulanıyor"}`,
         `Bitiş: ${entry.expiresAt ? `<t:${Math.floor(entry.expiresAt.getTime() / 1000)}:R>` : "Süresiz"}`,
-        ...(entry.issue ? [`● Sorun: ${clean(entry.issue).slice(0, 500)}`] : [])].join("\n")));
+        ...(entry.issue ? [`● Sorun: ${clip(clean(entry.issue), 500)}`] : [])].join("\n")));
     if (!entries.length) body.push(separator(), textDisplay("Aktif veya tamamlanmayı bekleyen jail kaydı yok."));
     controls = [row(button(s, "prev", "Önceki", e.list, ButtonStyle.Secondary, s.page === 0), button(s, "next", "Sonraki", e.list, ButtonStyle.Secondary, s.page === pages - 1)), footerRow(s)];
   } else if (s.view === "confirm" && s.input) {

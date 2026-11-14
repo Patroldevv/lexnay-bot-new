@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { and, eq, lte, sql } from "drizzle-orm";
 import { PermissionFlagsBits, type Client, type Guild, type Message, type PartialMessage } from "discord.js";
 import { db } from "../database/index.js";
@@ -18,8 +19,8 @@ export function messageSnapshot(message: Message | PartialMessage): MessageSnaps
     messageId: message.id, guildId: message.guildId!, channelId: message.channelId,
     authorId: message.author?.id ?? null, authorName: message.author?.username ?? null,
     authorAvatar: message.author?.displayAvatarURL({ size: 128 }) ?? null,
-    content: message.content?.slice(0, 4000) ?? null,
-    attachments: [...message.attachments.values()].slice(0, 10).map((file) => `${file.name}: ${file.url}`).join("\n").slice(0, 4000),
+    content: message.content ? clip(message.content, 4000) : null,
+    attachments: clip([...message.attachments.values()].slice(0, 10).map((file) => `${file.name}: ${file.url}`).join("\n"), 4000),
     version: message.editedTimestamp ?? message.createdTimestamp ?? Date.now(), recordedAt: Date.now()
   };
 }

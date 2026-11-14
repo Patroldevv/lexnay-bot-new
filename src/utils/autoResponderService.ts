@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { eq, and, desc, sql } from "drizzle-orm";
 import type { Message, GuildMember } from "discord.js";
 import { db } from "../database/index.js";
@@ -324,7 +325,7 @@ export async function handleAutoResponderMessage(message: Message): Promise<bool
 
   const rawFormatted = interpolateResponse(matched.response, message);
   // Discord 2000 karakter sınırına karşı koruma
-  const safeResponse = rawFormatted.length > 2000 ? rawFormatted.slice(0, 1997) + "..." : rawFormatted;
+  const safeResponse = rawFormatted.length > 2000 ? clip(rawFormatted, 1997) + "..." : rawFormatted;
   const effectiveReplyMode = matched.replyMode === "default" ? settings.defaultReplyMode : matched.replyMode;
   const shouldDeleteTrigger = matched.deleteTrigger || settings.defaultDeleteTrigger;
 

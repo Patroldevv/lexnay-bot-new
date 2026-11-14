@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { fileURLToPath } from "node:url";
 import type { Image, SKRSContext2D } from "@napi-rs/canvas";
 

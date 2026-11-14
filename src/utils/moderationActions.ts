@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { moderationDmEntryButton, moderationDmEntryRow } from "./moderationDmEntry.js";
 import { linkModerationDmCase, sendModerationDm } from "./moderationDmService.js";
 import { randomUUID } from "node:crypto";
@@ -267,7 +268,7 @@ export async function startUnwarnConfirmation(
 
   const avatarUrl = targetUser?.displayAvatarURL({ size: 256 });
   const pending: PendingModerationAction = {
-    id: randomUUID().replaceAll("-", "").slice(0, 16),
+    id: clip(randomUUID().replaceAll("-", ""), 16),
     type: "unwarn",
     guildId: guild.id,
     moderatorId,
@@ -645,7 +646,7 @@ export function cleanUserId(value: string): string | null {
 
 export function normalizeReason(reason: string | null | undefined): string {
   const cleaned = reason?.trim();
-  return cleaned ? cleaned.slice(0, 512) : "Sebep belirtilmedi";
+  return cleaned ? clip(cleaned, 512) : "Sebep belirtilmedi";
 }
 
 export function normalizeNickname(nickname: string | null | undefined): string | null {
@@ -775,7 +776,7 @@ function createPendingAction(
 ): PendingModerationAction {
   const avatarUrl = targetUser?.displayAvatarURL({ size: 256 });
   return {
-    id: randomUUID().replaceAll("-", "").slice(0, 16),
+    id: clip(randomUUID().replaceAll("-", ""), 16),
     type,
     guildId,
     moderatorId,
@@ -1331,7 +1332,7 @@ function buildConfirmationEmbed(
               },
               {
                 name: `${emoji(emojis.message)} Orijinal Uyarı Sebebi:`,
-                value: `\`\`\`${(pending.originalReason ?? "Belirtilmedi").slice(0, 900)}\`\`\``
+                value: `\`\`\`${clip(pending.originalReason ?? "Belirtilmedi", 900)}\`\`\``
               }
             ]
           : []),
@@ -1378,7 +1379,7 @@ function buildConfirmationEmbed(
         },
         {
           name: `${emoji(emojis.message)} Mevcut Yasak Sebebi:`,
-          value: `\`\`\`${banReason.slice(0, 900)}\`\`\``
+          value: `\`\`\`${clip(banReason, 900)}\`\`\``
         }
       ];
 

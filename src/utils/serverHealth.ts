@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import {
@@ -66,7 +67,7 @@ export async function recordHealthEvent(
       id: randomUUID(),
       guildId,
       kind,
-      key: key.slice(0, 48),
+      key: clip(key, 48),
       userId: options.userId ?? null,
       channelId: options.channelId ?? null,
       count: Math.max(1, Math.min(10_000, Math.floor(options.count ?? 1))),
@@ -395,15 +396,15 @@ function formatCaseType(type: string): string {
 
 function trimMetadata(metadata: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(metadata).slice(0, 12).map(([key, value]) =>
-    [key.slice(0, 40), typeof value === "string" ? value.slice(0, 250) : value]));
+    [clip(key, 40), typeof value === "string" ? clip(value, 250) : value]));
 }
 
 function clean(text: string): string {
-  return text.replace(/[*_`~|>]/g, "").replace(/@/g, "@\u200b").slice(0, 100);
+  return clip(text.replace(/[*_`~|>]/g, "").replace(/@/g, "@\u200b"), 100);
 }
 
 function formatError(error: unknown): string {
-  return error instanceof Error ? error.message.slice(0, 1000) : String(error).slice(0, 1000);
+  return error instanceof Error ? clip(error.message, 1000) : clip(String(error), 1000);
 }
 
 function pruneSessions(): void {

@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { moderationDmEntryButton } from "./moderationDmEntry.js";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
@@ -385,7 +386,7 @@ export async function buildModerationHistoryPayload(
       const typeInfo = caseTypeBadge(c.type);
       return {
         label: `Ceza #${c.caseNumber}: ${typeInfo.label}`,
-        description: `Sebep: ${c.reason.slice(0, 50)} • Global: #${c.globalCaseNumber}`,
+        description: `Sebep: ${clip(c.reason, 50)} • Global: #${c.globalCaseNumber}`,
         value: String(c.caseNumber)
       };
     });
@@ -467,7 +468,7 @@ export async function showModerationHistoryPanel(
   }
 
   const session: SicilSession = {
-    id: randomUUID().replaceAll("-", "").slice(0, 16),
+    id: clip(randomUUID().replaceAll("-", ""), 16),
     guildId: guild.id,
     ownerId: actor.id,
     targetId: targetUser.id,

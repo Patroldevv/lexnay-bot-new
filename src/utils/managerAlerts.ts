@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, asc, eq, gt, inArray, lt, ne, sql } from "drizzle-orm";
 import {
@@ -99,11 +100,11 @@ export async function recordManagerAlert(guild: Guild, event: ManagerAlertEvent)
       }
     }
     await db.insert(incidents).values({ id: randomBytes(8).toString("hex"), bucket, generation: config.generation, guildId: guild.id,
-      channelId: event.channelId, targetId: event.targetId ?? null, targetName: event.targetName.slice(0, 100),
-      webhookId: event.webhookId ?? null, reason: event.reason.slice(0, 400), content: (event.content ?? "").slice(0, 600),
-      outcome: event.outcome.slice(0, 600), createdAt: now, updatedAt: now })
+      channelId: event.channelId, targetId: event.targetId ?? null, targetName: clip(event.targetName, 100),
+      webhookId: event.webhookId ?? null, reason: clip(event.reason, 400), content: clip(event.content ?? "", 600),
+      outcome: clip(event.outcome, 600), createdAt: now, updatedAt: now })
       .onConflictDoUpdate({ target: incidents.bucket, set: { count: sql`${incidents.count} + 1`, updatedAt: now,
-        reason: event.reason.slice(0, 400), content: (event.content ?? "").slice(0, 600), outcome: event.outcome.slice(0, 600) } });
+        reason: clip(event.reason, 400), content: clip(event.content ?? "", 600), outcome: clip(event.outcome, 600) } });
     startDelivery(guild);
   } catch (error) { logger.error("Yönetici bildirimi kaydedilemedi.", error); }
 }
@@ -270,7 +271,7 @@ async function buildAlertView(guild: Guild, user: User, delivery: Delivery, inci
   const timeoutDone = actionRows.some((item) => item.kind === "timeout");
   const webhookDone = actionRows.some((item) => item.kind === "webhook");
   const embed = new EmbedBuilder().setColor(0xe74c3c).setTitle(emojiMention(emojiler.protection.shield) + " Koruma Bildirimi")
-    .setAuthor({ name: guild.name.slice(0, 100), ...(guild.iconURL() ? { iconURL: guild.iconURL({ size: 128 })! } : {}) })
+    .setAuthor({ name: clip(guild.name, 100), ...(guild.iconURL() ? { iconURL: guild.iconURL({ size: 128 })! } : {}) })
     .setDescription("**" + safeLogText(incident.reason, 400) + "**")
     .addFields(
       { name: "Kaynak", value: incident.targetId ? `<@${incident.targetId}> • ${safeLogText(incident.targetName, 100)}\n\`${incident.targetId}\`` : "Webhook • " + safeLogText(incident.targetName, 100), inline: false },
@@ -283,14 +284,14 @@ async function buildAlertView(guild: Guild, user: User, delivery: Delivery, inci
   if (incident.content) embed.addFields({ name: "Son İçerik", value: safeLogText(incident.content, 900) });
   for (const item of actionRows) embed.addFields({ name: item.kind === "timeout" ? "Timeout İşlemi" : "Webhook Müdahalesi",
     value: `<@${item.actorId}> • ` + safeLogText(item.result || "İşlem kontrol ediliyor.", 500) });
-  if (result && !actionRows.some((item) => item.result === result)) embed.addFields({ name: "İşlem Sonucu", value: result.slice(0, 1000) });
+  if (result && !actionRows.some((item) => item.result === result)) embed.addFields({ name: "İşlem Sonucu", value: clip(result, 1000) });
   embed.setFooter({ text: user.username + " • " + known.length + " olay • Müdahale: 1 saat", iconURL: user.displayAvatarURL({ size: 128 }) })
     .setTimestamp(incident.updatedAt);
   const button = (action: string, label: string, emoji: LexnayEmoji, style = ButtonStyle.Secondary, value?: number) =>
     ({ type: 2, style, label, emoji, custom_id: componentId(delivery, incident, action, value) });
   const rows: Array<{ type: number; components: object[] }> = [];
   if (known.length > 1) rows.push({ type: 1, components: [{ type: 3, custom_id: componentId(delivery, incident, "select"),
-    placeholder: "Bildirilen olaylar (" + known.length + ")", options: known.map((item) => ({ label: (item.targetName + " • " + item.reason).slice(0, 100),
+    placeholder: "Bildirilen olaylar (" + known.length + ")", options: known.map((item) => ({ label: clip(item.targetName + " • " + item.reason, 100),
       value: item.id, description: item.count + " ihlal • " + (item.webhookId ? "Webhook" : "Kullanıcı"), default: item.id === incident.id })) }] });
   if (mode === "intervene" && incident.targetId && !timeoutDone) rows.push({ type: 1, components: [{ type: 3,
     custom_id: componentId(delivery, incident, "duration"), placeholder: "Timeout süresi seç", options: durationOptions.map((value, index) =>

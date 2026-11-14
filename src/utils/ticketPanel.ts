@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -93,7 +94,7 @@ export function buildTicketOpenPanel(
     else if (cat.id.includes("vip") || cat.id.includes("satin")) emoji = emojiObject(emojiler.protection.shield);
 
     return {
-      label: cat.name.slice(0, 100),
+      label: clip(cat.name, 100),
       value: cat.id,
       description: (cat.description || "Destek talebi oluşturun").slice(0, 100),
       emoji
@@ -580,7 +581,7 @@ export async function buildTicketMasterPanelPayload(
     };
 
     const deleteOptions = categories.map((c) => ({
-      label: c.name.slice(0, 100),
+      label: clip(c.name, 100),
       value: c.id,
       description: `Departmanı kalıcı olarak siler (${c.id})`.slice(0, 100),
       emoji: emojiObject(emojiler.common.reject)
@@ -1073,7 +1074,7 @@ export async function handleTicketComponent(
 
       const input = new TextInputBuilder()
         .setCustomId("modal_input")
-        .setLabel(category.modalPrompt.slice(0, 45))
+        .setLabel(clip(category.modalPrompt, 45))
         .setStyle(TextInputStyle.Paragraph)
         .setPlaceholder("Lütfen sorununuzu veya talebinizi detaylıca açıklayınız...")
         .setRequired(true)

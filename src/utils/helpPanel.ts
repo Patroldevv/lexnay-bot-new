@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { randomBytes } from "node:crypto";
 import { MessageFlags, escapeMarkdown, version, type Message, type ChatInputCommandInteraction, type ButtonInteraction, type StringSelectMenuInteraction, type Interaction } from "discord.js";
 import type { LexnayClient } from "../client/LexnayClient.js";
@@ -35,8 +36,8 @@ export function helpTextPages(lines:string[]):string[] {
 function paged<T>(items:T[],s:Session,size=8) {const pages=Math.max(1,Math.ceil(items.length/size));s.page=Math.max(0,Math.min(s.page,pages-1));return {items:items.slice(s.page*size,s.page*size+size),pages};}
 function listBody(entries:HelpEntry[],token:string,s:Session,title:string,empty:string) {
  const page=paged(entries,s);
- const body=[textDisplay(`### ${title}\n${entries.length} komut • Sayfa ${s.page+1}/${page.pages}`),textDisplay(page.items.map(e=>`**${safe(e.name)}**\n${safe(e.description.slice(0,160))}`).join("\n\n")||empty)];
- if(page.items.length)body.push(select(token,s,"command","Komut detayını seç",page.items.map(e=>({label:e.name.slice(0,100),value:e.name,description:e.description.slice(0,100),emoji:emojiObject(categoryIcon(e.category))}))));
+ const body=[textDisplay(`### ${title}\n${entries.length} komut • Sayfa ${s.page+1}/${page.pages}`),textDisplay(page.items.map(e=>`**${safe(e.name)}**\n${safe(clip(e.description, 160))}`).join("\n\n")||empty)];
+ if(page.items.length)body.push(select(token,s,"command","Komut detayını seç",page.items.map(e=>({label:clip(e.name, 100),value:e.name,description:clip(e.description, 100),emoji:emojiObject(categoryIcon(e.category))}))));
  return {body,pages:page.pages};
 }
 export function renderHelpPanel(client:LexnayClient,token:string,s:Session) {
@@ -47,21 +48,21 @@ export function renderHelpPanel(client:LexnayClient,token:string,s:Session) {
  content.push(avatar?section(thumbnail(avatar,"Bot avatarı"),title):title);
  if(s.view==="home") {
   const catPage=paged(categories,s,10);pages=catPage.pages;
-  content.push(textDisplay(`**${entries.length} komut • ${categories.length} kategori • ${guides.length} sistem rehberi**\nPrefix: \`${safe(config.prefix)}\` • Slash: \`/yardım\`\nKategoriyle komutları inceleyin; sistem rehberinden kurulum adımlarına ulaşın. Belirli bir komutu bulmak için **Komut Ara** kullanın.`),divider(),textDisplay(`### ${emojiMention(emojiler.common.list)} Kategoriler\n${catPage.items.map(c=>`${emojiMention(categoryIcon(c))} ${safe(c.slice(0,40))} **(${entries.filter(e=>e.category===c).length})**`).join("\n")||"Henüz komut yüklenmedi."}`));
-  if(catPage.items.length)content.push(select(token,s,"category","Kategori seç",catPage.items.map(c=>({label:c.slice(0,100),value:c,emoji:emojiObject(categoryIcon(c)),description:`${entries.filter(e=>e.category===c).length} komut`}))));
+  content.push(textDisplay(`**${entries.length} komut • ${categories.length} kategori • ${guides.length} sistem rehberi**\nPrefix: \`${safe(config.prefix)}\` • Slash: \`/yardım\`\nKategoriyle komutları inceleyin; sistem rehberinden kurulum adımlarına ulaşın. Belirli bir komutu bulmak için **Komut Ara** kullanın.`),divider(),textDisplay(`### ${emojiMention(emojiler.common.list)} Kategoriler\n${catPage.items.map(c=>`${emojiMention(categoryIcon(c))} ${safe(clip(c, 40))} **(${entries.filter(e=>e.category===c).length})**`).join("\n")||"Henüz komut yüklenmedi."}`));
+  if(catPage.items.length)content.push(select(token,s,"category","Kategori seç",catPage.items.map(c=>({label:clip(c, 100),value:c,emoji:emojiObject(categoryIcon(c)),description:`${entries.filter(e=>e.category===c).length} komut`}))));
   content.push(divider(),textDisplay(`### ${emojiMention(emojiler.protection.system)} Sistem Rehberleri\n${guides.map(g=>`${emojiMention(categoryIcon(entries.find(e=>g.commands.includes(e.name))?.category??""))} ${g.title}`).join("\n")||"Kurulu sistem rehberi bulunmuyor."}`));
   if(guides.length)content.push(select(token,s,"system","Sistem rehberi seç",guides.map(g=>({label:g.title,value:g.id,emoji:emojiObject(categoryIcon(entries.find(e=>g.commands.includes(e.name))?.category??""))}))));
   content.push(select(token,s,"info","Bot bilgileri",[{label:"Bot Özeti",value:"summary",emoji:emojiObject(emojiler.bot.icon)},{label:"Kullanım ve Yetkiler",value:"usage",emoji:emojiObject(emojiler.common.user)}]));
  } else if(s.view==="category"||s.view==="search") {
   const result=s.view==="search"?searchHelp(entries,s.query):entries.filter(e=>e.category===s.key);
-  const listing=listBody(result,token,s,s.view==="search"?`Arama: ${safe(s.query.slice(0,80))}`:safe(s.key),"Sonuç bulunamadı. Komut adını veya takma adını deneyin.");content.push(...listing.body);pages=listing.pages;
+  const listing=listBody(result,token,s,s.view==="search"?`Arama: ${safe(clip(s.query, 80))}`:safe(s.key),"Sonuç bulunamadı. Komut adını veya takma adını deneyin.");content.push(...listing.body);pages=listing.pages;
  } else if(s.view==="system") {
   const guide=guides.find(g=>g.id===s.key);
   if(!guide)content.push(textDisplay("Bu sistem artık katalogda bulunmuyor. Ana sayfayı açın."));
   else {
    const text=helpTextPages([...guide.steps.map((line,i)=>`${i+1}. ${line}`),`Örnek: ${config.prefix}${guide.example}`,`Yetki notu: ${guide.permission}`]);const page=paged(text,s,1);pages=page.pages;
    content.push(textDisplay(`### ${safe(guide.title)}\nSayfa ${s.page+1}/${pages}`),textDisplay(page.items[0]!));
-   const commands=entries.filter(e=>guide.commands.includes(e.name));if(commands.length)content.push(select(token,s,"command","İlgili komutun detayını aç",commands.map(e=>({label:e.name,value:e.name,description:e.description.slice(0,100)}))));
+   const commands=entries.filter(e=>guide.commands.includes(e.name));if(commands.length)content.push(select(token,s,"command","İlgili komutun detayını aç",commands.map(e=>({label:e.name,value:e.name,description:clip(e.description, 100)}))));
   }
  } else if(s.view==="detail") {
   const entry=entries.find(e=>e.name===s.key);
@@ -83,7 +84,7 @@ export async function showHelpPanel(source:HelpSource,client:LexnayClient,query=
  for(const [key,s] of sessions)if(s.expires<Date.now())sessions.delete(key);
  if(sessions.size>=500)sessions.delete(sessions.keys().next().value!);
  const owner=interactive?source.user.id:source.author.id;
- const token=randomBytes(8).toString("hex"),s:Session={private:interactive?source.ephemeral===true:source.guildId===null,owner,guild:source.guildId,message:"",revision:0,expires:Date.now()+600_000,busy:false,view:query.trim()?"search":"home",key:"",page:0,query:query.trim().slice(0,100)};
+ const token=randomBytes(8).toString("hex"),s:Session={private:interactive?source.ephemeral===true:source.guildId===null,owner,guild:source.guildId,message:"",revision:0,expires:Date.now()+600_000,busy:false,view:query.trim()?"search":"home",key:"",page:0,query:clip(query.trim(), 100)};
  if(s.query){const results=searchHelp(helpCatalog(client,s.private?owner:""),s.query);if(results.length===1){s.view="detail";s.key=results[0]!.name;}}
  const p=renderHelpPanel(client,token,s),sent=interactive?await source.editReply(p as never):await source.reply(p as never);
  s.message=interactive?(await source.fetchReply()).id:(sent as Message).id;sessions.set(token,s);
@@ -112,7 +113,7 @@ export async function handleHelpComponent(i:Interaction,client:LexnayClient) {
    else if(action==="system"&&helpGuides(entries).some(g=>g.id===value)){s.view="system";s.key=value;}
    else if(action==="info"&&["summary","usage"].includes(value)){s.view="info";s.key=value;}
    else throw Error("Bu seçim artık katalogda bulunmuyor. Yardım komutunu yeniden açın.");s.page=0;
-  } else if(action==="search-submit") {s.query=i.fields.getTextInputValue("query").trim().slice(0,100);s.view="search";s.page=0;const results=searchHelp(entries,s.query);if(results.length===1){s.view="detail";s.key=results[0]!.name;}}
+  } else if(action==="search-submit") {s.query=clip(i.fields.getTextInputValue("query").trim(), 100);s.view="search";s.page=0;const results=searchHelp(entries,s.query);if(results.length===1){s.view="detail";s.key=results[0]!.name;}}
   else throw Error("Geçersiz yardım formu.");
   s.revision++;await i.editReply(renderHelpPanel(client,token!,s) as never);
  } catch(error) {

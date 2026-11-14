@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { ComponentType, MessageFlags, TextInputStyle, ButtonStyle, type Interaction } from "discord.js";
 import type { LexnayClient } from "../client/LexnayClient.js";
 import { componentsV2Flags, container, textDisplay } from "./componentsV2.js";
@@ -74,7 +75,7 @@ export async function handleTempVoiceComponent(interaction: Interaction, _client
       const current = action === "rename" ? (channel?.name ?? "") : String(channel && "userLimit" in channel ? channel.userLimit : 0);
       await interaction.showModal({ custom_id: id(`${action}-submit`), title: action === "rename" ? "Oda Adı" : "Kullanıcı Limiti", components: [{ type: ComponentType.ActionRow, components: [{
         type: ComponentType.TextInput, custom_id: action === "rename" ? "name" : "limit", label: action === "rename" ? "Yeni oda adı" : "Limit (0–99, 0 = sınırsız)",
-        style: TextInputStyle.Short, required: true, value: current.slice(0, 100), max_length: action === "rename" ? 100 : 2 }] }] } as never);
+        style: TextInputStyle.Short, required: true, value: clip(current, 100), max_length: action === "rename" ? 100 : 2 }] }] } as never);
       return;
     }
     if (action === "info") {

@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import {
   ChannelType,
   EmbedBuilder,
@@ -124,7 +125,7 @@ export function parseSlowmodeDuration(input: string): number | null {
 
 export function normalizeChannelReason(reason: string | null | undefined): string {
   const cleaned = reason?.trim();
-  return cleaned ? cleaned.slice(0, 512) : "Sebep belirtilmedi";
+  return cleaned ? clip(cleaned, 512) : "Sebep belirtilmedi";
 }
 
 export function parseChannelMentionOrId(value: string | undefined): string | null {
@@ -423,10 +424,10 @@ function buildInfoEmbed(source: ChannelSource, title: string, lines: string[], c
 }
 
 function buildCaseReason(action: ChannelAction, input: ChannelModerationInput): string {
-  return [
+  return clip([
     action === "slowmode" ? `Yavaş mod: ${formatSlowmode(input.slowmodeSeconds ?? 0)}` : actionLabel(action),
     `Sebep: ${input.reason}`
-  ].join(" | ").slice(0, 512);
+  ].join(" | "), 512);
 }
 
 function actionLabel(action: ChannelAction): string {

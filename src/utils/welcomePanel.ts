@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import {randomBytes} from "node:crypto";
 import {ChannelType,MessageFlags,PermissionFlagsBits as P,escapeMarkdown,type Message,type ChatInputCommandInteraction,type Interaction,type Guild,type TextChannel,type NewsChannel} from "discord.js";
 import {componentsV2Flags,container,textDisplay} from "./componentsV2.js";
@@ -19,7 +20,7 @@ async function render(guild:Guild,token:string,s:Session){
  const body=[textDisplay(`## ${emojiMention(emojiler.common.message)} Karşılama Yönetimi`)];
  if(s.view==="main"){
   const issue=welcomeLastIssue(guild.id);
-  body.push(textDisplay(`**Sistem:** ${status(settings.enabled)}\n**Giriş mesajı:** ${status(settings.joinEnabled)} • ${settings.joinChannel?`<#${settings.joinChannel}>`:"Kanal seçilmedi"}\n**Ayrılma mesajı:** ${status(settings.leaveEnabled)} • ${settings.leaveChannel?`<#${settings.leaveChannel}>`:"Kanal seçilmedi"}\n**Karşılama DM:** ${status(settings.dmEnabled)}\n**Botlar:** ${settings.includeBots?"Dahil":"Hariç"}\n**Giriş mention bildirimi:** ${status(settings.mention)}\n${issue?`\n**Son sorun/belirsiz teslimat:** ${safe(String(issue.message).slice(0,300))}${issue.error_code?` (Discord ${issue.error_code})`:""}\n<t:${Math.floor(Number(issue.created_at)/1000)}:R>`:""}`));
+  body.push(textDisplay(`**Sistem:** ${status(settings.enabled)}\n**Giriş mesajı:** ${status(settings.joinEnabled)} • ${settings.joinChannel?`<#${settings.joinChannel}>`:"Kanal seçilmedi"}\n**Ayrılma mesajı:** ${status(settings.leaveEnabled)} • ${settings.leaveChannel?`<#${settings.leaveChannel}>`:"Kanal seçilmedi"}\n**Karşılama DM:** ${status(settings.dmEnabled)}\n**Botlar:** ${settings.includeBots?"Dahil":"Hariç"}\n**Giriş mention bildirimi:** ${status(settings.mention)}\n${issue?`\n**Son sorun/belirsiz teslimat:** ${safe(clip(String(issue.message), 300))}${issue.error_code?` (Discord ${issue.error_code})`:""}\n<t:${Math.floor(Number(issue.created_at)/1000)}:R>`:""}`));
   body.push(row(button(token,s,"toggle-enabled",settings.enabled?"Sistemi Kapat":"Sistemi Aç",settings.enabled?"reject":"active",false,1),button(token,s,"toggle-includeBots",settings.includeBots?"Botları Hariç Tut":"Botları Dahil Et","user")));
   body.push(row(button(token,s,"join","Giriş Ayarları","user"),button(token,s,"leave","Ayrılma Ayarları","channel"),button(token,s,"dm","DM Ayarları","message")));
   body.push(row(button(token,s,"appearance","Görünüm","edit"),button(token,s,"test","Önizleme ve Deneme","search"),button(token,s,"reset","Sıfırla","reject")));
@@ -39,7 +40,7 @@ async function render(guild:Guild,token:string,s:Session){
   const selected=settings[s.target==="join"?"joinChannel":"leaveChannel"];
   body.push(textDisplay(`### ${s.target==="join"?"Giriş":"Ayrılma"} Kanalı • ${s.page+1}/${pages}\nSeçili: ${selected?`<#${selected}>`:"Yok"}\nHer listede 15, sayfada en fazla 60 kanal. Seçiminiz sayfa değiştirirken korunur.`));
   s.offered=channels.slice(s.page*60,s.page*60+60).map(c=>c.id);
-  for(let n=0;n<4;n++){const part=channels.slice(s.page*60+n*15,s.page*60+n*15+15);if(part.length)body.push(row({type:3,custom_id:cid(token,s,`select-${n}`),placeholder:`Kanal seç (${n*15+1}–${n*15+part.length})`,min_values:1,max_values:1,options:part.map(c=>({label:c.name.slice(0,100),value:c.id,description:`ID: ${c.id}`,default:c.id===selected}))}));}
+  for(let n=0;n<4;n++){const part=channels.slice(s.page*60+n*15,s.page*60+n*15+15);if(part.length)body.push(row({type:3,custom_id:cid(token,s,`select-${n}`),placeholder:`Kanal seç (${n*15+1}–${n*15+part.length})`,min_values:1,max_values:1,options:part.map(c=>({label:clip(c.name, 100),value:c.id,description:`ID: ${c.id}`,default:c.id===selected}))}));}
   if(!channels.length)body.push(textDisplay("Görüntüleyebildiğiniz ve botun mesaj gönderebildiği uygun kanal yok."));
   body.push(row(button(token,s,"prev","Önceki","list",s.page===0),button(token,s,"next","Sonraki","active",s.page>=pages-1),button(token,s,s.target,"Ayarlara Dön")));
  }else if(s.view==="test"){
@@ -103,14 +104,14 @@ export async function handleWelcomeComponent(i:Interaction){
    else if(action?.startsWith("preview-")||action?.startsWith("test-")){
     const preview=action.startsWith("preview-"),kind=action.slice(preview?8:5) as WelcomeKind;if(!["join","leave","dm"].includes(kind))throw Error("Geçersiz tür.");
     if(preview){const card=renderWelcomeCard(settings,actor,kind,true);await i.followUp({...card,flags:card.flags|MessageFlags.Ephemeral} as never);}
-    else{const result=await testWelcome(i.guild,s.owner,kind);await i.followUp({...payload([textDisplay(`Deneme sonucu: ${safe(result.message.slice(0,700))}`)]),flags:componentsV2Flags|MessageFlags.Ephemeral} as never);}
+    else{const result=await testWelcome(i.guild,s.owner,kind);await i.followUp({...payload([textDisplay(`Deneme sonucu: ${safe(clip(result.message, 700))}`)]),flags:componentsV2Flags|MessageFlags.Ephemeral} as never);}
    }else if(action!=="refresh")throw Error("Geçersiz işlem.");
   }else throw Error("Geçersiz seçim.");
   s.revision++;await i.editReply(await render(i.guild,token!,s) as never);
  }catch(error){
   Object.assign(s,previous,{busy:true});
   const message=error instanceof Error?error.message:"İşlem tamamlanamadı.";
-  const p=payload([textDisplay(safe(message.slice(0,700))),row(button(token!,s,"refresh","Yenile","refresh"))]);
+  const p=payload([textDisplay(safe(clip(message, 700))),row(button(token!,s,"refresh","Yenile","refresh"))]);
   if(i.deferred||i.replied)await i.editReply(p as never);else if(i.isButton())await i.update(p as never);else await i.reply({...p,flags:componentsV2Flags|MessageFlags.Ephemeral} as never);
  }finally{s.busy=false;}
 }

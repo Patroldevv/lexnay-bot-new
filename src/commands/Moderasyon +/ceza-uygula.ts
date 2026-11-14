@@ -1,3 +1,4 @@
+import { clip } from "../../utils/text.js";
 import { randomUUID } from "node:crypto";
 import { SlashCommandBuilder } from "discord.js";
 import type { LexnayCommand } from "../../types/command.js";
@@ -127,7 +128,7 @@ const command: LexnayCommand = {
         return;
       }
 
-      const sessionId = randomUUID().slice(0, 12);
+      const sessionId = clip(randomUUID(), 12);
 
       if (rawCategory) {
         const category = categories.find((c) => c.id === rawCategory && c.enabled);
@@ -250,7 +251,7 @@ const command: LexnayCommand = {
         ? normalizeReason(args.slice(2).join(" "))
         : normalizeReason(args.slice(1).join(" "));
 
-      const sessionId = randomUUID().slice(0, 12);
+      const sessionId = clip(randomUUID(), 12);
 
       if (matchedCategory) {
         const prevCount = await getCategoryInfractionCount(guild.id, targetId, matchedCategory.id);

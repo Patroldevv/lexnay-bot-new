@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { sendModerationDm } from "./moderationDmService.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -76,7 +77,7 @@ export function apiCode(error: unknown): number | undefined {
 
 export function jailError(error: unknown): string {
   if (apiCode(error) === 50013 || apiCode(error) === 50001) return "Botun rol sırası veya kanal izinleri yetersiz. İşlem kaydı korunuyor; izinleri düzelterek yeniden dene.";
-  return error instanceof Error ? error.message.slice(0, 1000) : "Discord işlemi tamamlanamadı. İzinleri kontrol edip tekrar dene.";
+  return error instanceof Error ? clip(error.message, 1000) : "Discord işlemi tamamlanamadı. İzinleri kontrol edip tekrar dene.";
 }
 
 export function parseJailInput(args: string[]): JailInput {
@@ -360,7 +361,7 @@ export async function releaseJail(guild: Guild, actorId: string, userId: string,
     const bot = await jailBot(guild);
     if (member && (member.id === guild.ownerId || (actor.id !== guild.ownerId && actor.roles.highest.comparePositionTo(member.roles.highest) <= 0)
       || bot.roles.highest.comparePositionTo(member.roles.highest) <= 0)) throw new Error("Hedef kullanıcı rol sıralamasında senin veya botun üzerinde.");
-    const releaseReason = reason.trim().slice(0, 512) || "Yetkili tarafından kaldırıldı";
+    const releaseReason = clip(reason.trim(), 512) || "Yetkili tarafından kaldırıldı";
     await db.insert(jailQuarantines).values({ guildId: guild.id, userId, status: "approved",
       joinedAt: new Date(member?.joinedTimestamp ?? 0), accountCreatedAt: new Date(member?.user.createdTimestamp ?? 0) })
       .onConflictDoUpdate({ target: [jailQuarantines.guildId, jailQuarantines.userId], set: { status: "approved", issue: "" } });

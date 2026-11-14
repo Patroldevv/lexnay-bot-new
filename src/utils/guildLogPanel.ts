@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { randomBytes } from "node:crypto";
 import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags,
@@ -44,7 +45,7 @@ async function requireManager(guild: Guild, userId: string): Promise<GuildMember
 function panelEmbed(guild: Guild, user: User, title: string): EmbedBuilder {
   const embed = new EmbedBuilder().setColor(0x5865f2)
     .setTitle(`${emojiMention(emojiler.common.list)} ${title}`)
-    .setFooter({ text: `${guild.name.slice(0, 100)} • ${user.username}`, iconURL: user.displayAvatarURL({ size: 128 }) })
+    .setFooter({ text: `${clip(guild.name, 100)} • ${user.username}`, iconURL: user.displayAvatarURL({ size: 128 }) })
     .setTimestamp();
   const icon = guild.iconURL({ size: 128 });
   if (icon) embed.setThumbnail(icon);
@@ -103,8 +104,8 @@ export function buildChannelSelectRows(channels: readonly GuildBasedChannel[], s
       .setCustomId(`${prefix}:${session.id}:${session.revision}:channel:${offset / 25}`)
       .setPlaceholder(`Log kanalını seç (${session.page * channelPageSize + offset + 1}-${session.page * channelPageSize + offset + group.length})`)
       .addOptions(group.map((channel) => ({
-        label: `#${channel.name}`.slice(0, 100), value: channel.id,
-        description: `${channel.parent?.name ?? "Kategorisiz"} • ${channel.id}`.slice(0, 100),
+        label: clip(`#${channel.name}`, 100), value: channel.id,
+        description: clip(`${channel.parent?.name ?? "Kategorisiz"} • ${channel.id}`, 100),
         emoji: emojiObject(emojiler.common.channel)
       })));
     menus.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu));

@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { sqlite } from "../database/index.js";
 
 export type ProfanityAction = "delete" | "warn" | "timeout";
@@ -162,7 +163,7 @@ export function saveProfanitySettings(guildId: string, patch: ProfanityPatch): P
     for (const word of list) {
       const core = word.replace(/^\*+|\*+$/g, "");
       if (!parsePattern(word, false)) throw new ProfanityInputError(`"${word}" geçerli bir kelime değil.`);
-      if (core.length > maxWordLength) throw new ProfanityInputError(`Kelimeler en fazla ${maxWordLength} karakter olabilir: "${word.slice(0, 20)}…"`);
+      if (core.length > maxWordLength) throw new ProfanityInputError(`Kelimeler en fazla ${maxWordLength} karakter olabilir: "${clip(word, 20)}…"`);
       if (word.startsWith("*") && word.endsWith("*") && core.length < 3) throw new ProfanityInputError(`"${word}" çok kısa; her yerde eşleşen (*...*) kelimeler en az 3 harf olmalı.`);
       if (!/^\*?[\p{L}\p{N}]+\*?$/u.test(word.trim())) throw new ProfanityInputError(`"${word}": yalnızca harf ve rakam kullanın; başına/sonuna * koyarak kısmi eşleşme yapabilirsiniz.`);
     }

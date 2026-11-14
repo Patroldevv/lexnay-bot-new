@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -160,7 +161,7 @@ export async function buildAutoResponderMasterPanelPayload(
 
       const previewResponse =
         selectedItem.response.length > 200
-          ? selectedItem.response.slice(0, 197) + "..."
+          ? clip(selectedItem.response, 197) + "..."
           : selectedItem.response;
 
       contentText =
@@ -182,7 +183,7 @@ export async function buildAutoResponderMasterPanelPayload(
           : emojiMention(emojiler.common.reject);
         const matchLabel = matchTypeLabels[item.matchType] ?? item.matchType;
         const shortResp =
-          item.response.length > 40 ? item.response.slice(0, 37) + "..." : item.response;
+          item.response.length > 40 ? clip(item.response, 37) + "..." : item.response;
 
         return `**${itemNumber}.** ${icon} \`${item.trigger}\` [${matchLabel}]\n   ↳ *${shortResp}* (\`${item.triggerCount}\` tetiklenme)`;
       });
@@ -216,8 +217,8 @@ export async function buildAutoResponderMasterPanelPayload(
         .setPlaceholder("İncelemek veya düzenlemek için bir oto-cevap seçin...")
         .addOptions(
           pageItems.map((item) => ({
-            label: item.trigger.slice(0, 50),
-            description: item.response.slice(0, 50),
+            label: clip(item.trigger, 50),
+            description: clip(item.response, 50),
             value: item.id,
             emoji: emojiObject(item.enabled ? emojiler.common.approve : emojiler.common.reject)
           }))
@@ -410,7 +411,7 @@ export function buildAutoResponderAddModal(initial?: {
 export function buildAutoResponderEditModal(item: AutoResponder) {
   const modal = new ModalBuilder()
     .setCustomId(`lexnay-ar:submit-edit-modal:${item.id}`)
-    .setTitle(`Oto-Cevap Düzenle: ${item.trigger.slice(0, 20)}`);
+    .setTitle(`Oto-Cevap Düzenle: ${clip(item.trigger, 20)}`);
 
   const triggerInput = new TextInputBuilder()
     .setCustomId("ar_trigger")
