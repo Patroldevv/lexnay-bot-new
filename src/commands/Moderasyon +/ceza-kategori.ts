@@ -3,13 +3,16 @@ import type { LexnayCommand } from "../../types/command.js";
 import { prefixUsage } from "../../utils/commandUsage.js";
 import {
   checkCategoryPermission,
+  clearPunishmentCategories,
   getPunishmentCategories,
-  loadDefaultCategories,
+  loadPresetCategories,
   parseLadderString,
   savePunishmentCategories,
   setCategoryRequired,
+  showCategoryDetailPanel,
   showCategoryManagementPanel,
-  type PunishmentCategoryConfig
+  type PunishmentCategoryConfig,
+  type PunishmentPresetType
 } from "../../utils/punishmentCategories.js";
 import { replyModerationUsage } from "../../utils/moderationActions.js";
 import { emojiler, emojiMention } from "../../emojiler.js";
@@ -27,7 +30,30 @@ const command: LexnayCommand = {
       .addSubcommand((sub) =>
         sub
           .setName("varsayılan-yükle")
-          .setDescription("Hazır 5 adet standart ceza kategorisini ve ceza zincirini sunucuya yükler.")
+          .setDescription("Hazır ceza kategorilerini ve ceza zincirini sunucuya yükler.")
+          .addStringOption((opt) =>
+            opt
+              .setName("şablon")
+              .setDescription("Yüklenecek şablon tipi.")
+              .addChoices(
+                { name: "Standart Şablon (11 Kategori)", value: "standart" },
+                { name: "Katı Şablon (Sıkı Ceza)", value: "kati" },
+                { name: "Hafif Şablon (Ilımlı/Topluluk)", value: "hafif" }
+              )
+              .setRequired(false)
+          )
+      )
+      .addSubcommand((sub) =>
+        sub
+          .setName("detay")
+          .setDescription("Belirtilen ceza kategorisinin kademe ve kurallarını görüntüler.")
+          .addStringOption((opt) =>
+            opt
+              .setName("id")
+              .setDescription("Görüntülenecek kategori ID'si.")
+              .setRequired(true)
+              .setAutocomplete(true)
+          )
       )
       .addSubcommand((sub) =>
         sub
@@ -62,13 +88,53 @@ const command: LexnayCommand = {
       )
       .addSubcommand((sub) =>
         sub
+          .setName("düzenle")
+          .setDescription("Mevcut bir ceza kategorisini ve ceza zincirini günceller.")
+          .addStringOption((opt) =>
+            opt.setName("id").setDescription("Düzenlenecek kategori ID'si.").setRequired(true).setAutocomplete(true)
+          )
+          .addStringOption((opt) =>
+            opt.setName("isim").setDescription("Yeni kategori görünen adı.").setRequired(false)
+          )
+          .addStringOption((opt) =>
+            opt.setName("zincir").setDescription("Yeni ceza zinciri adımları.").setRequired(false)
+          )
+          .addStringOption((opt) =>
+            opt.setName("açıklama").setDescription("Yeni kategori açıklaması.").setRequired(false)
+          )
+      )
+      .addSubcommand((sub) =>
+        sub
           .setName("sil")
           .setDescription("Belirtilen ID'ye sahip ceza kategorisini siler.")
           .addStringOption((opt) =>
-            opt.setName("id").setDescription("Silinecek kategori ID'si.").setRequired(true)
+            opt.setName("id").setDescription("Silinecek kategori ID'si.").setRequired(true).setAutocomplete(true)
           )
       )
+      .addSubcommand((sub) =>
+        sub
+          .setName("sıfırla")
+          .setDescription("Sunucudaki tüm ceza kategorilerini siler ve sıfırlar.")
+      )
       .toJSON(),
+    async autocomplete(interaction) {
+      const focused = interaction.options.getFocused(true);
+      if (focused.name === "id") {
+        const guild = interaction.guild;
+        if (!guild) return interaction.respond([]);
+        const categories = await getPunishmentCategories(guild.id);
+        const query = focused.value.toLowerCase();
+        const filtered = categories.filter(
+          (c) => c.id.toLowerCase().includes(query) || c.name.toLowerCase().includes(query)
+        ).slice(0, 25);
+        await interaction.respond(
+          filtered.map((c) => ({
+            name: `${c.name} (${c.id})`,
+            value: c.id
+          }))
+        );
+      }
+    },
     async execute(interaction, client) {
       const guild = interaction.guild;
       if (!guild) {
@@ -92,10 +158,28 @@ const command: LexnayCommand = {
         return;
       }
 
+      if (sub === "detay") {
+        const id = interaction.options.getString("id", true).trim().toLowerCase();
+        await showCategoryDetailPanel(interaction, client, id);
+        return;
+      }
+
       if (sub === "varsayılan-yükle") {
-        const cats = await loadDefaultCategories(guild.id);
+        const rawPreset = interaction.options.getString("şablon") ?? "standart";
+        const preset: PunishmentPresetType = (rawPreset === "kati" || rawPreset === "hafif") ? rawPreset : "standart";
+        const cats = await loadPresetCategories(guild.id, preset);
+        const presetName = preset === "kati" ? "Katı Şablon" : preset === "hafif" ? "Hafif Şablon" : "Standart Şablon";
         await interaction.reply({
-          content: `${emojiMention(emojiler.common.approve)} Başarıyla **${cats.length}** adet hazır ceza kategorisi ve ceza zinciri yüklendi!\nPaneli açmak için: \`/ceza-kategori panel\``,
+          content: `${emojiMention(emojiler.common.approve)} Başarıyla **${presetName}** kapsamında **${cats.length}** adet ceza kategorisi yüklendi!\nPaneli açmak için: \`/ceza-kategori panel\``,
+          ephemeral: true
+        });
+        return;
+      }
+
+      if (sub === "sıfırla") {
+        await clearPunishmentCategories(guild.id);
+        await interaction.reply({
+          content: `${emojiMention(emojiler.common.approve)} Sunucudaki tüm ceza kategorileri temizlendi ve sıfırlandı.`,
           ephemeral: true
         });
         return;
@@ -143,6 +227,35 @@ const command: LexnayCommand = {
         return;
       }
 
+      if (sub === "düzenle") {
+        const id = interaction.options.getString("id", true).trim().toLowerCase();
+        const categories = await getPunishmentCategories(guild.id);
+        const cat = categories.find((c) => c.id === id);
+
+        if (!cat) {
+          await interaction.reply({
+            content: `${emojiMention(emojiler.common.reject)} \`${id}\` ID'sine sahip bir kategori bulunamadı.`,
+            ephemeral: true
+          });
+          return;
+        }
+
+        const newName = interaction.options.getString("isim")?.trim();
+        const newLadderRaw = interaction.options.getString("zincir")?.trim();
+        const newDesc = interaction.options.getString("açıklama")?.trim();
+
+        if (newName) cat.name = newName;
+        if (newLadderRaw) cat.ladder = parseLadderString(newLadderRaw);
+        if (newDesc !== undefined) cat.description = newDesc || undefined;
+
+        await savePunishmentCategories(guild.id, categories);
+        await interaction.reply({
+          content: `${emojiMention(emojiler.common.approve)} **${cat.name}** (\`${id}\`) kategorisi başarıyla güncellendi!`,
+          ephemeral: true
+        });
+        return;
+      }
+
       if (sub === "sil") {
         const id = interaction.options.getString("id", true).trim().toLowerCase();
         const categories = await getPunishmentCategories(guild.id);
@@ -166,7 +279,7 @@ const command: LexnayCommand = {
   },
   prefix: {
     names: ["ceza-kategori", "cezakategori", "kategori-ayar", "ceza-zinciri", "cezazinciri"],
-    usage: `${prefixUsage("ceza-kategori")} [varsayılan | zorunlu <aç/kapat> | ekle <id> <isim> <zincir> | sil <id>]`,
+    usage: `${prefixUsage("ceza-kategori")} [panel | varsayılan [standart|katı|hafif] | zorunlu <aç/kapat> | detay <id> | ekle <id> <isim> <zincir> | düzenle <id> <isim> <zincir> | sil <id> | sıfırla]`,
     async execute(message, args, client) {
       const guild = message.guild;
       if (!guild) {
@@ -189,9 +302,33 @@ const command: LexnayCommand = {
         return;
       }
 
+      if (firstArg === "detay") {
+        const id = args[1]?.trim().toLowerCase();
+        if (!id) {
+          await replyModerationUsage(message, "Hatalı Kullanım", [
+            "Görüntülenecek kategori ID'sini girmelisin.",
+            `Kullanım: \`${prefixUsage("ceza-kategori")} detay <kategori-id>\``
+          ]);
+          return;
+        }
+        await showCategoryDetailPanel(message, client, id);
+        return;
+      }
+
       if (firstArg === "varsayılan" || firstArg === "varsayılan-yükle" || firstArg === "varsayilan") {
-        const cats = await loadDefaultCategories(guild.id);
-        await message.reply(`${emojiMention(emojiler.common.approve)} Başarıyla **${cats.length}** adet hazır ceza kategorisi ve ceza zinciri yüklendi!`);
+        const typeArg = args[1]?.toLowerCase();
+        const preset: PunishmentPresetType = (typeArg === "katı" || typeArg === "kati")
+          ? "kati"
+          : (typeArg === "hafif" ? "hafif" : "standart");
+        const cats = await loadPresetCategories(guild.id, preset);
+        const presetName = preset === "kati" ? "Katı Şablon" : preset === "hafif" ? "Hafif Şablon" : "Standart Şablon";
+        await message.reply(`${emojiMention(emojiler.common.approve)} Başarıyla **${presetName}** kapsamında **${cats.length}** adet hazır ceza kategorisi yüklendi!`);
+        return;
+      }
+
+      if (firstArg === "sıfırla" || firstArg === "sifirla" || firstArg === "temizle") {
+        await clearPunishmentCategories(guild.id);
+        await message.reply(`${emojiMention(emojiler.common.approve)} Sunucudaki tüm ceza kategorileri temizlendi ve sıfırlandı.`);
         return;
       }
 
@@ -259,6 +396,35 @@ const command: LexnayCommand = {
 
         await savePunishmentCategories(guild.id, categories);
         await message.reply(`${emojiMention(emojiler.common.approve)} **${name}** (\`${id}\`) kategorisi ve **${ladder.length}** adımlı ceza zinciri başarıyla kaydedildi!`);
+        return;
+      }
+
+      if (firstArg === "düzenle" || firstArg === "duzenle") {
+        const id = args[1]?.trim().toLowerCase();
+        const name = args[2]?.trim();
+        const ladderRaw = args.slice(3).join(" ");
+
+        if (!id) {
+          await replyModerationUsage(message, "Hatalı Kullanım", [
+            "Düzenlenecek kategori ID'sini belirtmelisin.",
+            `Kullanım: \`${prefixUsage("ceza-kategori")} düzenle <id> [yeni-isim] [yeni-zincir]\``
+          ]);
+          return;
+        }
+
+        const categories = await getPunishmentCategories(guild.id);
+        const cat = categories.find((c) => c.id === id);
+
+        if (!cat) {
+          await message.reply(`${emojiMention(emojiler.common.reject)} \`${id}\` ID'sine sahip bir kategori bulunamadı.`);
+          return;
+        }
+
+        if (name) cat.name = name;
+        if (ladderRaw) cat.ladder = parseLadderString(ladderRaw);
+
+        await savePunishmentCategories(guild.id, categories);
+        await message.reply(`${emojiMention(emojiler.common.approve)} **${cat.name}** (\`${id}\`) kategorisi başarıyla güncellendi!`);
         return;
       }
 

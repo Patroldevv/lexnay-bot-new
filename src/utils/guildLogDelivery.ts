@@ -1,10 +1,12 @@
 import { AttachmentBuilder, EmbedBuilder, escapeMarkdown, type Guild, type User, type PartialUser } from "discord.js";
 import { emojiler, emojiMention } from "../emojiler.js";
-import { canSendLog, getGuildLogSettings, logDestination, logTypes, type LogType } from "./guildLogSettings.js";
+import { canSendLog, getGuildLogSettings, isLogChannel, logDestination, logTypes, type LogType } from "./guildLogSettings.js";
 import { logger } from "./logger.js";
+import { componentsV2Flags, infoPanel } from "./componentsV2.js";
 
 export type LogUser = Pick<User | PartialUser, "id" | "username" | "displayAvatarURL">;
 export type GuildLogEntry = {
+  componentsV2?: boolean;
   title: string;
   description?: string;
   fields?: Array<{ name: string; value: string; inline?: boolean }>;
@@ -100,16 +102,17 @@ async function drain(guild: Guild, queue: Queue): Promise<void> {
         if (!channelId) continue;
         const channel = guild.channels.cache.get(channelId) ?? await guild.channels.fetch(channelId);
         const member = guild.members.me ?? await guild.members.fetchMe();
-        if (!channel || channel.guild.id !== guild.id || !canSendLog(channel, member) || !channel.isTextBased() || !channel.isSendable()) {
-          throw new Error("Log kanalı bulunamadı veya Kanalı Gör / Mesaj Gönder / Bağlantı Yerleştir izni eksik.");
+        if (!channel || channel.guild.id !== guild.id || (job.entry.componentsV2 ? !isLogChannel(channel) || !channel.permissionsFor(member)?.has(["ViewChannel", "SendMessages"]) : !canSendLog(channel, member)) || !channel.isTextBased() || !channel.isSendable()) {
+          throw new Error(job.entry.componentsV2 ? "Log kanalı bulunamadı veya Kanalı Gör / Mesaj Gönder izni eksik." : "Log kanalı bulunamadı veya Kanalı Gör / Mesaj Gönder / Bağlantı Yerleştir izni eksik.");
         }
-        const embed = buildGuildLogEmbed(guild, job.type, job.entry);
+        const embed = job.entry.componentsV2 ? null : buildGuildLogEmbed(guild, job.type, job.entry);
         const dropped = queue.dropped;
-        if (dropped) embed.addFields({ name: "Yoğunluk Bildirimi", value: `${dropped} olay kuyruk sınırı nedeniyle ayrıntılı gönderilemedi.` });
+        if (dropped && embed) embed.addFields({ name: "Yoğunluk Bildirimi", value: `${dropped} olay kuyruk sınırı nedeniyle ayrıntılı gönderilemedi.` });
         const files = job.entry.transcript && channel.permissionsFor(member)?.has("AttachFiles")
           ? [new AttachmentBuilder(Buffer.from(job.entry.transcript.slice(0, 150_000), "utf8"), { name: "silinen-mesajlar.txt" })]
           : [];
-        await channel.send({ embeds: [embed], files, allowedMentions: { parse: [], repliedUser: false } });
+        if (job.entry.componentsV2) await channel.send({ components: infoPanel(`${emojiMention(emojiler.common.message)} ${job.entry.title}`, [job.entry.description ?? "", ...(job.entry.fields ?? []).map(f => `**${f.name}:** ${f.value}`), ...(dropped ? [`Yoğunluk: ${dropped} olay kuyruk sınırı nedeniyle ayrıntılı gönderilemedi.`] : [])].filter(Boolean)) as never, flags: componentsV2Flags, allowedMentions: { parse: [] } });
+        else await channel.send({ embeds: [embed!], files, allowedMentions: { parse: [], repliedUser: false } });
         queue.dropped -= dropped;
         failures.delete(guild.id);
       } catch (error) {

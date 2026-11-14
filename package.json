@@ -14,10 +14,12 @@
     "start": "node dist/shard.js",
     "build": "tsc --noEmit false",
     "typecheck": "tsc --noEmit",
+    "db:backup": "tsx src/backupDatabase.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.1.0",
     "discord.js": "^14.16.3",
     "dotenv": "^16.4.7",
     "drizzle-orm": "^0.45.2",

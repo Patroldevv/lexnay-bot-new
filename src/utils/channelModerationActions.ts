@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
 import {
   ChannelType,
   EmbedBuilder,
@@ -11,13 +9,12 @@ import {
   type GuildMember,
   type Message
 } from "discord.js";
-import { db } from "../database/index.js";
-import { moderationCaseLogs, moderationCases } from "../database/schema/index.js";
 import type { LexnayClient } from "../client/LexnayClient.js";
 import { emojiler, emojiMention } from "../emojiler.js";
 import { isOwner } from "./ownerOnly.js";
 import { getModerationManagerRoleIds } from "./moderationActions.js";
 import { sendOwnerModerationLog } from "./ownerPanel.js";
+import { createModerationCaseAtomic } from "./moderationCaseStore.js";
 
 const maxSlowmodeSeconds = 21_600;
 const emojis = {
@@ -281,24 +278,11 @@ async function createChannelCase(
   input: ChannelModerationInput
 ): Promise<ChannelCaseResult> {
   try {
-    const [lastCase] = await db
-      .select({ value: sql<number>`coalesce(max(${moderationCases.caseNumber}), 0)` })
-      .from(moderationCases)
-      .where(eq(moderationCases.guildId, guildId));
-    const [lastGlobalCase] = await db
-      .select({ value: sql<number>`coalesce(max(${moderationCases.globalCaseNumber}), 0)` })
-      .from(moderationCases);
-    const caseNumber = Number(lastCase?.value ?? 0) + 1;
-    const globalCaseNumber = Number(lastGlobalCase?.value ?? 0) + 1;
-    const caseId = randomUUID();
     const now = new Date();
     const reason = buildCaseReason(action, input);
 
-    await db.insert(moderationCases).values({
-      id: caseId,
+    const created = createModerationCaseAtomic({
       guildId,
-      caseNumber,
-      globalCaseNumber,
       type: action,
       targetId: channelId,
       moderatorId: actorId,
@@ -306,32 +290,31 @@ async function createChannelCase(
       durationMs: action === "slowmode" ? (input.slowmodeSeconds ?? 0) * 1_000 : null,
       status: "completed",
       createdAt: now,
-      expiresAt: null,
-      revokedAt: null,
-      revokedBy: null,
       metadata: {
         channelId,
         slowmodeSeconds: input.slowmodeSeconds ?? null
-      }
-    });
-
-    await db.insert(moderationCaseLogs).values({
-      id: randomUUID(),
-      caseId,
-      guildId,
-      action,
-      actorId,
-      data: {
-        caseNumber,
-        globalCaseNumber,
-        channelId,
-        slowmodeSeconds: input.slowmodeSeconds ?? null,
-        reason: input.reason
       },
-      createdAt: now
+      buildLogs: ({ caseNumber, globalCaseNumber }) => [{
+        action,
+        actorId,
+        data: {
+          caseNumber,
+          globalCaseNumber,
+          channelId,
+          slowmodeSeconds: input.slowmodeSeconds ?? null,
+          reason: input.reason
+        },
+        createdAt: now
+      }]
     });
 
-    return { caseId, caseNumber, globalCaseNumber, createdAt: now, caseSaved: true };
+    return {
+      caseId: created.caseId,
+      caseNumber: created.caseNumber,
+      globalCaseNumber: created.globalCaseNumber,
+      createdAt: created.createdAt,
+      caseSaved: true
+    };
   } catch {
     return { caseId: null, caseNumber: null, globalCaseNumber: null, createdAt: null, caseSaved: false };
   }

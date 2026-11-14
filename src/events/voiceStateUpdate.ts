@@ -1,3 +1,6 @@
+import { handleTempVoiceUpdate } from "../utils/tempVoiceService.js";
+import { reconcileStatsVoice } from "../utils/statsService.js";
+import { reconcileLevelVoice } from "../utils/levelVoice.js";
 import { Events } from "discord.js";
 import type { LexnayEvent } from "../types/event.js";
 import { logVoiceChange } from "../utils/guildLogEvents.js";
@@ -15,6 +18,10 @@ const event: LexnayEvent<Events.VoiceStateUpdate> = {
       await reconcileJailMember(newState.member).catch((error) => logger.error("Jail ses kontrolü başarısız.", error));
     }
     await logVoiceChange(oldState, newState).catch((error) => logger.error("Voice log failed.", error));
+    await reconcileLevelVoice(newState.guild).catch(error => logger.error("Seviye ses kontrolü başarısız.", error));
+    // Room creation comes first: the member is waiting in the hub channel.
+    await handleTempVoiceUpdate(oldState, newState).catch(error => logger.error("Özel oda işlemi başarısız.", error));
+    await reconcileStatsVoice(newState.guild).catch(error => logger.error("İstatistik ses kontrolü başarısız.", error));
     const userId = newState.id;
     const guildId = newState.guild.id;
 

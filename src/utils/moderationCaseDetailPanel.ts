@@ -1,3 +1,4 @@
+import { moderationDmEntryButton } from "./moderationDmEntry.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import {
@@ -284,7 +285,8 @@ export async function buildModerationCaseDetailPayload(
 
   const actionButtons = row(
     button(`${idPrefix}:sicil`, "Sicili Görüntüle", emojiler.common.list, ButtonStyle.Secondary),
-    button(`${idPrefix}:refresh`, "Yenile", emojiler.common.refresh, ButtonStyle.Secondary)
+    button(`${idPrefix}:refresh`, "Yenile", emojiler.common.refresh, ButtonStyle.Secondary),
+    moderationDmEntryButton(actor.id)
   );
 
   const accentColor = caseRecord.status === "active"

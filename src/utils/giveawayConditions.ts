@@ -1,3 +1,4 @@
+import { getLevelProfile } from "./levelService.js";
 import { sql } from "drizzle-orm";
 import { and, eq } from "drizzle-orm";
 import type { Guild, GuildMember, Presence } from "discord.js";
@@ -204,8 +205,10 @@ export async function validateGiveawayRequirements(
     missing.push(`Durum şartı: \`${requirements.statusText}\``);
   }
 
-  if (requirements.level && (stats?.level ?? 0) < requirements.level) {
-    missing.push(`Seviye şartı: ${stats?.level ?? 0}/${requirements.level}`);
+  if (requirements.level) {
+    const level = giveaway.metadata?.levelSource === "profile"
+      ? (await getLevelProfile(giveaway.guildId, member.id)).level : (stats?.level ?? 0);
+    if (level < requirements.level) missing.push(`Seviye şartı: ${level}/${requirements.level}`);
   }
 
   if (requirements.voiceSeconds && (stats?.voiceSeconds ?? 0) < requirements.voiceSeconds) {
@@ -269,19 +272,42 @@ export async function finishVoiceConditionSession(guildId: string, userId: strin
   );
 }
 
-export async function primeInviteSnapshots(client: LexnayClient): Promise<void> {
-  await Promise.all(
-    client.guilds.cache.map(async (guild) => {
-      await refreshInviteSnapshot(guild).catch((error) =>
-        logger.warn(`Davet snapshot alınamadı (${guild.id}): ${String(error)}`)
-      );
-    })
+/** Invites are only worth fetching for servers that run an active giveaway with an invite requirement. */
+async function needsInviteTracking(guildId: string): Promise<boolean> {
+  const active = await getActiveGiveawaysForGuild(guildId);
+  return active.some((giveaway) => (parseRequirements(giveaway.requirements).invites ?? 0) > 0);
+}
+
+function canReadInvites(guild: Guild): boolean {
+  return Boolean(guild.members.me?.permissions.has("ManageGuild"));
+}
+
+/** Takes the first snapshot of a server's invites; failures only mean that invites are not counted. */
+export async function primeGuildInviteSnapshot(guild: Guild): Promise<void> {
+  if (!canReadInvites(guild)) return;
+  await refreshInviteSnapshot(guild).catch((error) =>
+    logger.warn(`Davet snapshot alınamadı (${guild.id}): ${String(error)}`)
   );
 }
 
+export async function primeInviteSnapshots(client: LexnayClient): Promise<void> {
+  // One server at a time: a startup burst of invite requests would hit Discord's rate limits.
+  for (const guild of client.guilds.cache.values()) {
+    try { if (await needsInviteTracking(guild.id)) await primeGuildInviteSnapshot(guild); }
+    catch (error) { logger.warn(`Davet snapshot kontrolü başarısız (${guild.id}): ${String(error)}`); }
+  }
+}
+
 export async function trackInviteConditionStats(guild: Guild): Promise<void> {
+  if (!(await needsInviteTracking(guild.id))) {
+    inviteSnapshots.delete(guild.id);
+    return;
+  }
+  if (!canReadInvites(guild)) return;
   const before = inviteSnapshots.get(guild.id);
-  const after = await fetchInviteSnapshot(guild);
+  let after: Awaited<ReturnType<typeof fetchInviteSnapshot>>;
+  try { after = await fetchInviteSnapshot(guild); }
+  catch (error) { logger.warn(`Davet takibi okunamadı (${guild.id}): ${String(error)}`); return; }
   inviteSnapshots.set(guild.id, after.snapshot);
 
   if (!before) {

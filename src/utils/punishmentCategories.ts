@@ -1,3 +1,5 @@
+import { moderationDmEntryButton, moderationDmEntryRow } from "./moderationDmEntry.js";
+import { linkModerationDmCase, sendModerationDm } from "./moderationDmService.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import {
@@ -15,7 +17,6 @@ import {
 } from "discord.js";
 import { db } from "../database/index.js";
 import {
-  moderationCaseLogs,
   moderationCases,
   moderationSettings,
   type PunishmentCategoryConfig,
@@ -29,28 +30,35 @@ import { logger } from "./logger.js";
 import {
   formatAuditReason,
   getModerationManagerRoleIds,
+  moderationPermissionError,
   parseModerationDuration
 } from "./moderationActions.js";
 import { formatDurationText } from "./moderationHistoryPanel.js";
 import { sendOwnerModerationLog } from "./ownerPanel.js";
+import { createModerationCaseAtomic } from "./moderationCaseStore.js";
+
+import { getJailSettings, applyJail } from "./jailService.js";
 
 export type { PunishmentCategoryConfig, PunishmentLadderStep };
 
 const customIdPrefix = "lexnay-cat";
 const sessionLifetimeMs = 10 * 60 * 1000;
 
+export type PunishmentPresetType = "standart" | "kati" | "hafif";
+
 export const DEFAULT_PUNISHMENT_CATEGORIES: PunishmentCategoryConfig[] = [
   {
-    id: "reklam",
-    name: "Reklam ve Tanıtım",
-    description: "Sunucu, web sitesi veya davet linki paylaşımı",
-    emoji: emojiler.protection.link.name,
+    id: "spam",
+    name: "Spam ve Flood",
+    description: "Sohbette art arda mesaj, harf veya emoji spamı",
+    emoji: emojiler.protection.message.name,
     enabled: true,
     ladder: [
       { step: 1, action: "warn" },
-      { step: 2, action: "timeout", durationMs: 60 * 60 * 1000 },
-      { step: 3, action: "mute", durationMs: 24 * 60 * 60 * 1000 },
-      { step: 4, action: "ban" }
+      { step: 2, action: "timeout", durationMs: 10 * 60 * 1000 },
+      { step: 3, action: "timeout", durationMs: 60 * 60 * 1000 },
+      { step: 4, action: "timeout", durationMs: 24 * 60 * 60 * 1000 },
+      { step: 5, action: "kick" }
     ]
   },
   {
@@ -67,16 +75,16 @@ export const DEFAULT_PUNISHMENT_CATEGORIES: PunishmentCategoryConfig[] = [
     ]
   },
   {
-    id: "spam",
-    name: "Spam ve Flood",
-    description: "Sohbette art arda mesaj, harf veya emoji spamı",
-    emoji: emojiler.protection.message.name,
+    id: "reklam",
+    name: "Reklam ve Tanıtım",
+    description: "Sunucu, web sitesi veya davet linki paylaşımı",
+    emoji: emojiler.protection.link.name,
     enabled: true,
     ladder: [
       { step: 1, action: "warn" },
-      { step: 2, action: "timeout", durationMs: 15 * 60 * 1000 },
-      { step: 3, action: "timeout", durationMs: 2 * 60 * 60 * 1000 },
-      { step: 4, action: "kick" }
+      { step: 2, action: "timeout", durationMs: 60 * 60 * 1000 },
+      { step: 3, action: "mute", durationMs: 24 * 60 * 60 * 1000 },
+      { step: 4, action: "ban" }
     ]
   },
   {
@@ -87,9 +95,35 @@ export const DEFAULT_PUNISHMENT_CATEGORIES: PunishmentCategoryConfig[] = [
     enabled: true,
     ladder: [
       { step: 1, action: "warn" },
-      { step: 2, action: "timeout", durationMs: 60 * 60 * 1000 },
-      { step: 3, action: "jail", durationMs: 24 * 60 * 60 * 1000 },
-      { step: 4, action: "ban" }
+      { step: 2, action: "timeout", durationMs: 30 * 60 * 1000 },
+      { step: 3, action: "timeout", durationMs: 2 * 60 * 60 * 1000 },
+      { step: 4, action: "jail", durationMs: 24 * 60 * 60 * 1000 },
+      { step: 5, action: "ban" }
+    ]
+  },
+  {
+    id: "nsfw",
+    name: "NSFW ve Uygunsuz İçerik",
+    description: "+18, müstehcen veya rahatsız edici medya paylaşımı",
+    emoji: emojiler.common.warning.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "timeout", durationMs: 60 * 60 * 1000 },
+      { step: 2, action: "timeout", durationMs: 24 * 60 * 60 * 1000 },
+      { step: 3, action: "ban" }
+    ]
+  },
+  {
+    id: "saygisizlik",
+    name: "Yetkiliye Saygısızlık",
+    description: "Sunucu düzenini sabote etme, yetkililere hakaret/saygısızlık",
+    emoji: emojiler.moderation.user.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "warn" },
+      { step: 2, action: "timeout", durationMs: 30 * 60 * 1000 },
+      { step: 3, action: "timeout", durationMs: 3 * 60 * 60 * 1000 },
+      { step: 4, action: "jail", durationMs: 24 * 60 * 60 * 1000 }
     ]
   },
   {
@@ -100,6 +134,264 @@ export const DEFAULT_PUNISHMENT_CATEGORIES: PunishmentCategoryConfig[] = [
     enabled: true,
     ladder: [
       { step: 1, action: "ban" }
+    ]
+  },
+  {
+    id: "doxxing",
+    name: "Tehdit, Şantaj ve Doxxing",
+    description: "Kişisel veri ifşası (Doxxing), tehdit ve şantaj",
+    emoji: emojiler.protection.shield.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "ban" }
+    ]
+  },
+  {
+    id: "ses-troll",
+    name: "Ses Kanalı Troll & Soundpad",
+    description: "Kulak patlatma, yetkisiz soundpad veya sesli oda düzenini bozma",
+    emoji: emojiler.common.message.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "warn" },
+      { step: 2, action: "timeout", durationMs: 10 * 60 * 1000 },
+      { step: 3, action: "mute", durationMs: 24 * 60 * 60 * 1000 }
+    ]
+  },
+  {
+    id: "hile-bot",
+    name: "Hile, Selfbot ve Otomasyon",
+    description: "Yetkisiz bot, selfbot, makro veya hile kullanımı",
+    emoji: emojiler.protection.shield.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "timeout", durationMs: 24 * 60 * 60 * 1000 },
+      { step: 2, action: "ban" }
+    ]
+  },
+  {
+    id: "etiket-spam",
+    name: "Rol & Yetkili Etiketleme",
+    description: "Gereksiz yere rol, yetkili veya @everyone spamı",
+    emoji: emojiler.common.message.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "warn" },
+      { step: 2, action: "timeout", durationMs: 10 * 60 * 1000 },
+      { step: 3, action: "timeout", durationMs: 2 * 60 * 60 * 1000 },
+      { step: 4, action: "mute", durationMs: 24 * 60 * 60 * 1000 }
+    ]
+  }
+];
+
+export const KATI_PUNISHMENT_CATEGORIES: PunishmentCategoryConfig[] = [
+  {
+    id: "spam",
+    name: "Spam ve Flood",
+    description: "Sohbette mesaj/harf/emoji spamı",
+    emoji: emojiler.protection.message.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "timeout", durationMs: 10 * 60 * 1000 },
+      { step: 2, action: "timeout", durationMs: 2 * 60 * 60 * 1000 },
+      { step: 3, action: "kick" },
+      { step: 4, action: "ban" }
+    ]
+  },
+  {
+    id: "kufur",
+    name: "Küfür ve Hakaret",
+    description: "Ağır küfür ve hakaret",
+    emoji: emojiler.protection.warning.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "timeout", durationMs: 30 * 60 * 1000 },
+      { step: 2, action: "timeout", durationMs: 24 * 60 * 60 * 1000 },
+      { step: 3, action: "ban" }
+    ]
+  },
+  {
+    id: "reklam",
+    name: "Reklam ve Tanıtım",
+    description: "Sunucu ve link reklamı",
+    emoji: emojiler.protection.link.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "ban" }
+    ]
+  },
+  {
+    id: "troll",
+    name: "Troll ve Toxiclik",
+    description: "Huzur bozucu davranış",
+    emoji: emojiler.moderation.time.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "timeout", durationMs: 60 * 60 * 1000 },
+      { step: 2, action: "jail", durationMs: 24 * 60 * 60 * 1000 },
+      { step: 3, action: "ban" }
+    ]
+  },
+  {
+    id: "nsfw",
+    name: "NSFW İçerik",
+    description: "+18 ve müstehcen paylaşım",
+    emoji: emojiler.common.warning.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "ban" }
+    ]
+  },
+  {
+    id: "dini-milli",
+    name: "Dini/Milli Değerlere Hakaret",
+    description: "Manevi değerlere hakaret",
+    emoji: emojiler.protection.shield.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "ban" }
+    ]
+  },
+  {
+    id: "doxxing",
+    name: "Doxxing ve Şantaj",
+    description: "Kişisel veri ifşası",
+    emoji: emojiler.protection.shield.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "ban" }
+    ]
+  },
+  {
+    id: "hile-bot",
+    name: "Hile ve Selfbot",
+    description: "Yetkisiz bot veya hile",
+    emoji: emojiler.protection.shield.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "ban" }
+    ]
+  },
+  {
+    id: "etiket-spam",
+    name: "Yetkili/Rol Etiketleme",
+    description: "Yetkili ve rol spamı",
+    emoji: emojiler.common.message.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "timeout", durationMs: 30 * 60 * 1000 },
+      { step: 2, action: "timeout", durationMs: 24 * 60 * 60 * 1000 },
+      { step: 3, action: "kick" }
+    ]
+  }
+];
+
+export const HAFIF_PUNISHMENT_CATEGORIES: PunishmentCategoryConfig[] = [
+  {
+    id: "spam",
+    name: "Spam ve Flood",
+    description: "Hızlı mesaj ve flood",
+    emoji: emojiler.protection.message.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "warn" },
+      { step: 2, action: "timeout", durationMs: 5 * 60 * 1000 },
+      { step: 3, action: "timeout", durationMs: 15 * 60 * 1000 },
+      { step: 4, action: "timeout", durationMs: 60 * 60 * 1000 }
+    ]
+  },
+  {
+    id: "kufur",
+    name: "Küfür ve Hakaret",
+    description: "Kaba ve argo sözler",
+    emoji: emojiler.protection.warning.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "warn" },
+      { step: 2, action: "timeout", durationMs: 5 * 60 * 1000 },
+      { step: 3, action: "timeout", durationMs: 30 * 60 * 1000 },
+      { step: 4, action: "timeout", durationMs: 2 * 60 * 60 * 1000 }
+    ]
+  },
+  {
+    id: "reklam",
+    name: "Reklam ve Tanıtım",
+    description: "İzinsiz tanıtım",
+    emoji: emojiler.protection.link.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "warn" },
+      { step: 2, action: "warn" },
+      { step: 3, action: "timeout", durationMs: 60 * 60 * 1000 },
+      { step: 4, action: "kick" }
+    ]
+  },
+  {
+    id: "troll",
+    name: "Troll ve Kışkırtma",
+    description: "Sohbeti provoke etme",
+    emoji: emojiler.moderation.time.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "warn" },
+      { step: 2, action: "timeout", durationMs: 15 * 60 * 1000 },
+      { step: 3, action: "timeout", durationMs: 60 * 60 * 1000 }
+    ]
+  },
+  {
+    id: "saygisizlik",
+    name: "Yetkiliye Saygısızlık",
+    description: "Sunucu huzurunu bozma",
+    emoji: emojiler.moderation.user.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "warn" },
+      { step: 2, action: "timeout", durationMs: 10 * 60 * 1000 },
+      { step: 3, action: "timeout", durationMs: 60 * 60 * 1000 }
+    ]
+  },
+  {
+    id: "dini-milli",
+    name: "Dini/Milli Değerlere Hakaret",
+    description: "Manevi değerlere hakaret",
+    emoji: emojiler.protection.shield.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "ban" }
+    ]
+  },
+  {
+    id: "ses-troll",
+    name: "Ses Kanalı Troll",
+    description: "Mikrofon basma",
+    emoji: emojiler.common.message.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "warn" },
+      { step: 2, action: "timeout", durationMs: 5 * 60 * 1000 },
+      { step: 3, action: "mute", durationMs: 60 * 60 * 1000 }
+    ]
+  },
+  {
+    id: "hile-bot",
+    name: "Hile ve Selfbot",
+    description: "Yetkisiz otomasyon",
+    emoji: emojiler.protection.shield.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "timeout", durationMs: 60 * 60 * 1000 },
+      { step: 2, action: "ban" }
+    ]
+  },
+  {
+    id: "etiket-spam",
+    name: "Rol/Yetkili Etiketleme",
+    description: "Gereksiz etiketleme",
+    emoji: emojiler.common.message.name,
+    enabled: true,
+    ladder: [
+      { step: 1, action: "warn" },
+      { step: 2, action: "timeout", durationMs: 10 * 60 * 1000 }
     ]
   }
 ];
@@ -327,9 +619,38 @@ export async function setCategoryRequired(guildId: string, required: boolean): P
   });
 }
 
+export async function loadPresetCategories(
+  guildId: string,
+  preset: PunishmentPresetType = "standart"
+): Promise<PunishmentCategoryConfig[]> {
+  let categoriesToSave: PunishmentCategoryConfig[];
+  switch (preset) {
+    case "kati":
+      categoriesToSave = KATI_PUNISHMENT_CATEGORIES;
+      break;
+    case "hafif":
+      categoriesToSave = HAFIF_PUNISHMENT_CATEGORIES;
+      break;
+    case "standart":
+    default:
+      categoriesToSave = DEFAULT_PUNISHMENT_CATEGORIES;
+      break;
+  }
+
+  await savePunishmentCategories(guildId, categoriesToSave);
+  return categoriesToSave;
+}
+
 export async function loadDefaultCategories(guildId: string): Promise<PunishmentCategoryConfig[]> {
-  await savePunishmentCategories(guildId, DEFAULT_PUNISHMENT_CATEGORIES);
-  return DEFAULT_PUNISHMENT_CATEGORIES;
+  return loadPresetCategories(guildId, "standart");
+}
+
+export async function clearPunishmentCategories(guildId: string): Promise<void> {
+  await savePunishmentCategories(guildId, []);
+}
+
+export async function resetPunishmentCategories(guildId: string): Promise<PunishmentCategoryConfig[]> {
+  return loadPresetCategories(guildId, "standart");
 }
 
 export async function getCategoryInfractionCount(
@@ -424,22 +745,53 @@ export async function buildCategoryManagementPayload(
 
   const idPrefix = `${customIdPrefix}:${sessionId}`;
 
+  const rows: Record<string, unknown>[] = [];
+
+  if (categories.length > 0) {
+    const selectMenuRow: Record<string, unknown> = {
+      type: 1,
+      components: [
+        {
+          type: 3,
+          custom_id: `${idPrefix}:select-manage-cat`,
+          placeholder: "Kategori detaylarını ve kademelerini incele...",
+          options: categories.slice(0, 25).map((c) => ({
+            label: c.name.length > 25 ? c.name.slice(0, 25) : c.name,
+            value: c.id,
+            description: `${c.enabled ? "Aktif" : "Pasif"} • ${c.ladder.length} Kademe: ${formatLadderSummary(c.ladder)}`.slice(0, 50)
+          }))
+        }
+      ]
+    };
+    rows.push(selectMenuRow);
+  }
+
   const navButtons = row(
     button(`${idPrefix}:prev`, "Önceki", emojiler.common.list, ButtonStyle.Secondary, currentPage === 0),
     button(`${idPrefix}:page`, `Sayfa ${currentPage + 1} / ${totalPages}`, null, ButtonStyle.Secondary, true),
     button(`${idPrefix}:next`, "Sonraki", emojiler.common.list, ButtonStyle.Secondary, currentPage >= totalPages - 1),
     button(`${idPrefix}:refresh`, "Yenile", emojiler.common.refresh, ButtonStyle.Secondary)
   );
+  rows.push(navButtons);
 
-  const actionButtons = row(
-    button(`${idPrefix}:load-defaults`, "Varsayılanları Yükle", emojiler.common.approve, ButtonStyle.Primary),
+  const presetButtons = row(
+    button(`${idPrefix}:preset:standart`, "Standart Şablon", emojiler.common.approve, ButtonStyle.Secondary),
+    button(`${idPrefix}:preset:kati`, "Katı Şablon", emojiler.protection.shield, ButtonStyle.Secondary),
+    button(`${idPrefix}:preset:hafif`, "Hafif Şablon", emojiler.moderation.time, ButtonStyle.Secondary)
+  );
+  rows.push(presetButtons);
+
+  const settingButtons = row(
     button(
       `${idPrefix}:toggle-req`,
       requireCategory ? "Zorunluluğu Kapat" : "Zorunluluğu Aç",
       requireCategory ? emojiler.common.deny : emojiler.common.active,
       requireCategory ? ButtonStyle.Danger : ButtonStyle.Success
-    )
+    ),
+    button(`${idPrefix}:reset-categories`, "Sıfırla", emojiler.common.reject, ButtonStyle.Danger),
+    moderationDmEntryButton(actor.id)
   );
+  rows.push(settingButtons);
 
   return {
     components: [
@@ -452,12 +804,132 @@ export async function buildCategoryManagementPayload(
           textDisplay(`-# ${clean(guild.name)} • Yönetici: ${clean(actor.username)} • <t:${Math.floor(Date.now() / 1000)}:t>`)
         ]
       },
-      navButtons,
+      ...rows
+    ],
+    flags: componentsV2Flags,
+    allowedMentions: { parse: [], repliedUser: false }
+  };
+}
+
+export function buildCategoryDetailPayload(
+  guild: Guild,
+  actor: User,
+  category: PunishmentCategoryConfig,
+  sessionId: string
+): {
+  components: Record<string, unknown>[];
+  flags: number;
+  allowedMentions: { parse: string[]; repliedUser: boolean };
+} {
+  const sortedLadder = [...category.ladder].sort((a, b) => a.step - b.step);
+  const statusEmoji = category.enabled ? emojiMention(emojiler.common.active) : emojiMention(emojiler.common.reject);
+  const statusText = category.enabled ? "Aktif (Cezalarda kullanılabilir)" : "Devre Dışı (Pasif)";
+
+  const ladderLines = sortedLadder.map((s) => {
+    const dur = s.durationMs ? ` (${formatDurationText(s.durationMs)})` : "";
+    return `● **${s.step}. İhlal:** ${emojiMention(actionEmoji(s.action))} **${actionDisplayName(s.action)}**${dur}`;
+  });
+
+  const contentLines: string[] = [
+    `## ${statusEmoji} Kategori Detayı: ${category.name} (\`${category.id}\`)`,
+    category.description ? `> *${category.description}*` : "",
+    "",
+    `● **Durum:** ${statusText}`,
+    `● **Toplam Kademe Sayısı:** ${sortedLadder.length} Basamak`,
+    "",
+    `### ${emojiMention(emojiler.common.list)} Katlanan Ceza Zinciri Kademeleri`,
+    ...ladderLines,
+    "",
+    `-# Bu kategoride bir kullanıcı ceza aldığında, ihlal sayısı otomatik olarak bir sonraki basamağa geçer.`
+  ].filter(Boolean);
+
+  const idPrefix = `${customIdPrefix}:${sessionId}`;
+
+  const actionButtons = row(
+    button(
+      `${idPrefix}:toggle-cat:${category.id}`,
+      category.enabled ? "Kategoriyi Pasif Yap" : "Kategoriyi Aktif Et",
+      category.enabled ? emojiler.common.deny : emojiler.common.active,
+      category.enabled ? ButtonStyle.Secondary : ButtonStyle.Success
+    ),
+    button(
+      `${idPrefix}:delete-cat:${category.id}`,
+      "Kategoriyi Sil",
+      emojiler.common.reject,
+      ButtonStyle.Danger
+    ),
+    button(
+      `${idPrefix}:back-to-list`,
+      "Listeye Dön",
+      emojiler.common.list,
+      ButtonStyle.Primary
+    ),
+    moderationDmEntryButton(actor.id)
+  );
+
+  return {
+    components: [
+      {
+        type: 17,
+        accent_color: category.enabled ? 0x5865f2 : 0x747f8d,
+        components: [
+          textDisplay(contentLines.join("\n")),
+          separator(),
+          textDisplay(`-# ${clean(guild.name)} • Yönetici: ${clean(actor.username)} • Kategori Detay`)
+        ]
+      },
       actionButtons
     ],
     flags: componentsV2Flags,
     allowedMentions: { parse: [], repliedUser: false }
   };
+}
+
+export async function showCategoryDetailPanel(
+  source: ChatInputCommandInteraction | Message,
+  client: LexnayClient,
+  categoryId: string
+): Promise<void> {
+  const guild = source.guild;
+  const actor = "author" in source ? source.author : source.user;
+
+  if (!guild) {
+    await sendSourceReply(source, "Bu komut yalnızca sunucularda kullanılabilir.");
+    return;
+  }
+
+  const isStaff = await checkCategoryPermission(guild, actor.id);
+  if (!isStaff) {
+    await sendSourceReply(source, "Bu paneli görüntülemek için `Yönetici` veya ayarlı moderatör rolüne sahip olmalısın.");
+    return;
+  }
+
+  const categories = await getPunishmentCategories(guild.id);
+  const category = categories.find((c) => c.id.toLowerCase() === categoryId.toLowerCase());
+
+  if (!category) {
+    await sendSourceReply(source, `${emojiMention(emojiler.common.reject)} \`${categoryId}\` ID'sine sahip bir ceza kategorisi bulunamadı.`);
+    return;
+  }
+
+  const sessionId = randomUUID().slice(0, 12);
+  const session: CategorySession = {
+    id: sessionId,
+    guildId: guild.id,
+    actorId: actor.id,
+    expires: Date.now() + sessionLifetimeMs,
+    busy: false,
+    type: "manage",
+    page: 0
+  };
+  sessions.set(sessionId, session);
+
+  const payload = buildCategoryDetailPayload(guild, actor, category, sessionId);
+  if ("reply" in source && "user" in source) {
+    await source.reply(payload as never);
+  } else {
+    await source.reply(payload as never);
+  }
 }
 
 async function sendSourceReply(source: ChatInputCommandInteraction | Message, text: string): Promise<void> {
@@ -596,7 +1068,8 @@ export async function buildCategorySelectPayload(
   };
 
   const cancelRow = row(
-    button(`${idPrefix}:cancel`, "İptal Et", emojiler.common.reject, ButtonStyle.Danger)
+    button(`${idPrefix}:cancel`, "İptal Et", emojiler.common.reject, ButtonStyle.Danger),
+    moderationDmEntryButton(actor.id)
   );
 
   return {
@@ -656,7 +1129,8 @@ export async function buildCategoryExecuteConfirmationPayload(
 
   const actionButtons = row(
     button(`${idPrefix}:confirm-execute`, "Cezayı Uygula", emojiler.common.approve, ButtonStyle.Danger),
-    button(`${idPrefix}:cancel`, "Vazgeç", emojiler.common.reject, ButtonStyle.Secondary)
+    button(`${idPrefix}:cancel`, "Vazgeç", emojiler.common.reject, ButtonStyle.Secondary),
+    moderationDmEntryButton(actor.id)
   );
 
   return {
@@ -678,9 +1152,19 @@ export async function handleCategoryComponent(
   client: LexnayClient
 ): Promise<void> {
   const parts = interaction.customId.split(":");
-  const [, sessionId, action] = parts;
+  const sessionId = parts[1];
 
-  if (!sessionId || !action) {
+  if (!sessionId) {
+    await interaction.deferUpdate().catch(() => null);
+    return;
+  }
+
+  const prefixAndSession = `${customIdPrefix}:${sessionId}:`;
+  const action = interaction.customId.startsWith(prefixAndSession)
+    ? interaction.customId.slice(prefixAndSession.length)
+    : (parts[2] ?? "");
+
+  if (!action) {
     await interaction.deferUpdate().catch(() => null);
     return;
   }
@@ -742,6 +1226,61 @@ export async function handleCategoryComponent(
       let categories = await getPunishmentCategories(guild.id);
       let requireCat = await isCategoryRequired(guild.id);
       let page = session.page ?? 0;
+
+      if (action === "select-manage-cat" && interaction.isStringSelectMenu()) {
+        const selectedId = interaction.values[0];
+        const cat = categories.find((c) => c.id === selectedId);
+        if (!cat) {
+          await interaction.reply({ content: "Kategori bulunamadı.", flags: MessageFlags.Ephemeral });
+          return;
+        }
+        const payload = buildCategoryDetailPayload(guild, interaction.user, cat, sessionId);
+        await interaction.update(payload as never);
+        return;
+      }
+
+      if (action.startsWith("toggle-cat:")) {
+        const catId = action.slice("toggle-cat:".length);
+        const cat = categories.find((c) => c.id === catId);
+        if (cat) {
+          cat.enabled = !cat.enabled;
+          await savePunishmentCategories(guild.id, categories);
+          const payload = buildCategoryDetailPayload(guild, interaction.user, cat, sessionId);
+          await interaction.update(payload as never);
+          return;
+        }
+      }
+
+      if (action.startsWith("delete-cat:")) {
+        const catId = action.slice("delete-cat:".length);
+        categories = categories.filter((c) => c.id !== catId);
+        await savePunishmentCategories(guild.id, categories);
+        const payload = await buildCategoryManagementPayload(guild, interaction.user, categories, requireCat, sessionId, page);
+        await interaction.update(payload as never);
+        return;
+      }
+
+      if (action === "back-to-list") {
+        const payload = await buildCategoryManagementPayload(guild, interaction.user, categories, requireCat, sessionId, page);
+        await interaction.update(payload as never);
+        return;
+      }
+
+      if (action.startsWith("preset:")) {
+        const presetType = action.split(":")[1] as PunishmentPresetType;
+        categories = await loadPresetCategories(guild.id, presetType || "standart");
+        const payload = await buildCategoryManagementPayload(guild, interaction.user, categories, requireCat, sessionId, 0);
+        await interaction.update(payload as never);
+        return;
+      }
+
+      if (action === "reset-categories") {
+        await clearPunishmentCategories(guild.id);
+        categories = [];
+        const payload = await buildCategoryManagementPayload(guild, interaction.user, categories, requireCat, sessionId, 0);
+        await interaction.update(payload as never);
+        return;
+      }
 
       if (action === "load-defaults") {
         categories = await loadDefaultCategories(guild.id);
@@ -829,12 +1368,79 @@ export async function handleCategoryComponent(
 
         const auditReason = formatAuditReason(effectiveReason, interaction.user.id);
 
+        const permAction = step.action === "warn" ? "warn"
+          : step.action === "timeout" ? "timeout"
+          : step.action === "kick" ? "kick"
+          : "ban";
+        const permErr = await moderationPermissionError(guild, interaction.user.id, targetId, permAction);
+        if (permErr) {
+          await interaction.reply({
+            content: `${emojiMention(emojiler.common.reject)} **Yetki Hatası:** ${permErr}`,
+            flags: MessageFlags.Ephemeral
+          });
+          return;
+        }
+
+        if (!targetMember && ["timeout", "mute", "jail", "kick"].includes(step.action)) {
+          await interaction.reply({ content: "Bu ceza için hedef sunucuda bulunmalıdır.", flags: MessageFlags.Ephemeral }); return;
+        }
+        await interaction.deferUpdate();
+        const beforeDm = ["ban", "tempban", "kick"].includes(step.action);
+        let dmAction: string = step.action;
+        let dmDuration: number | null = step.durationMs ?? null;
+        const notifyDm = (caseId: string | null = null, caseNumber: number | null = null) => sendModerationDm(guild, {
+          key: `category:${sessionId}`, targetId, actorId: interaction.user.id, action: dmAction,
+          reason: effectiveReason, durationMs: dmDuration, phase: beforeDm ? "before" : "after", caseId, caseNumber
+        });
+        if (beforeDm) {
+          await notifyDm();
+          const changedPermission = await moderationPermissionError(guild, interaction.user.id, targetId, permAction);
+          if (changedPermission) throw new Error(changedPermission);
+        }
+
         if (step.action === "timeout") {
+          dmDuration = step.durationMs ?? 10 * 60 * 1000;
           if (!targetMember) {
             await interaction.reply({ content: "Zamanaşımı uygulamak için kullanıcı sunucuda olmalıdır.", flags: MessageFlags.Ephemeral });
             return;
           }
           await targetMember.timeout(step.durationMs ?? 10 * 60 * 1000, auditReason);
+        } else if (step.action === "mute") {
+          if (!targetMember) {
+            await interaction.reply({ content: "Susturma uygulamak için kullanıcı sunucuda olmalıdır.", flags: MessageFlags.Ephemeral });
+            return;
+          }
+          const [modSettings] = await db
+            .select({ muteRoleId: moderationSettings.muteRoleId })
+            .from(moderationSettings)
+            .where(eq(moderationSettings.guildId, guild.id))
+            .limit(1);
+
+          if (modSettings?.muteRoleId && guild.roles.cache.has(modSettings.muteRoleId)) {
+            await targetMember.roles.add(modSettings.muteRoleId, auditReason);
+          } else {
+            await targetMember.timeout(step.durationMs ?? 60 * 60 * 1000, `${auditReason} (Mute rolü ayarlı değil, zamanaşımı uygulandı)`);
+            dmAction = "timeout"; dmDuration = step.durationMs ?? 60 * 60 * 1000;
+          }
+        } else if (step.action === "jail") {
+          if (!targetMember) {
+            await interaction.reply({ content: "Jail uygulamak için kullanıcı sunucuda olmalıdır.", flags: MessageFlags.Ephemeral });
+            return;
+          }
+          try {
+            await applyJail(guild, interaction.user.id, {
+              targetId,
+              ...(step.durationMs !== undefined ? { durationMs: step.durationMs } : {}),
+              reason: effectiveReason, notifyDm: false
+            });
+          } catch (jailErr) {
+            logger.error(`Jail uygulanamadı, zamanaşımı uygulanıyor (${targetId}):`, jailErr);
+            await targetMember.timeout(
+              Math.min(step.durationMs ?? 24 * 60 * 60 * 1000, 28 * 24 * 60 * 60 * 1000),
+              `${auditReason} (Jail uygulanamadı, zamanaşımı uygulandı)`
+            );
+            dmAction = "timeout"; dmDuration = Math.min(step.durationMs ?? 24 * 60 * 60 * 1000, 28 * 24 * 60 * 60 * 1000);
+          }
         } else if (step.action === "kick") {
           if (!targetMember) {
             await interaction.reply({ content: "Atmak için kullanıcı sunucuda olmalıdır.", flags: MessageFlags.Ephemeral });
@@ -845,19 +1451,8 @@ export async function handleCategoryComponent(
           await guild.bans.create(targetId, { reason: auditReason });
         }
 
-        const [lastCase] = await db
-          .select({ value: sql<number>`coalesce(max(${moderationCases.caseNumber}), 0)` })
-          .from(moderationCases)
-          .where(eq(moderationCases.guildId, guild.id));
-        const [lastGlobalCase] = await db
-          .select({ value: sql<number>`coalesce(max(${moderationCases.globalCaseNumber}), 0)` })
-          .from(moderationCases);
-        const caseNumber = Number(lastCase?.value ?? 0) + 1;
-        const globalCaseNumber = Number(lastGlobalCase?.value ?? 0) + 1;
-        const caseId = randomUUID();
         const now = new Date();
-        const expiresAt = step.durationMs ? new Date(Date.now() + step.durationMs) : null;
-
+        const expiresAt = step.durationMs ? new Date(now.getTime() + step.durationMs) : null;
         const metadata = {
           targetTag: targetUser.tag ?? targetUser.username,
           categoryId: category.id,
@@ -870,11 +1465,8 @@ export async function handleCategoryComponent(
           ...(expiresAt ? { expiresAt: expiresAt.toISOString() } : {})
         };
 
-        await db.insert(moderationCases).values({
-          id: caseId,
+        const { caseId, caseNumber, globalCaseNumber } = createModerationCaseAtomic({
           guildId: guild.id,
-          caseNumber,
-          globalCaseNumber,
           type: step.action,
           targetId,
           moderatorId: interaction.user.id,
@@ -883,41 +1475,24 @@ export async function handleCategoryComponent(
           status: step.action === "kick" ? "completed" : "active",
           createdAt: now,
           expiresAt,
-          metadata
+          metadata,
+          buildLogs: ({ caseNumber: allocatedCaseNumber, globalCaseNumber: allocatedGlobalCaseNumber }) => [{
+            action: step.action,
+            actorId: interaction.user.id,
+            data: {
+              caseNumber: allocatedCaseNumber,
+              globalCaseNumber: allocatedGlobalCaseNumber,
+              targetId,
+              reason: effectiveReason,
+              categoryId: category.id,
+              infractionCount: escalation.nextInfractionCount
+            },
+            createdAt: now
+          }]
         });
 
-        await db.insert(moderationCaseLogs).values({
-          id: randomUUID(),
-          caseId,
-          guildId: guild.id,
-          action: step.action,
-          actorId: interaction.user.id,
-          data: {
-            caseNumber,
-            globalCaseNumber,
-            targetId,
-            reason: effectiveReason,
-            categoryId: category.id,
-            infractionCount: escalation.nextInfractionCount
-          },
-          createdAt: now
-        });
-
-        if (targetMember) {
-          try {
-            await targetMember.send({
-              content: [
-                `**${clean(guild.name)}** sunucusunda ceza işlemi uygulandı:`,
-                `● **Kategori:** ${category.name} (${escalation.nextInfractionCount}. İhlal)`,
-                `● **Ceza:** ${actionDisplayName(step.action)}${step.durationMs ? ` (${formatDurationText(step.durationMs)})` : ""}`,
-                `● **Sebep:** ${session.customReason ?? "Kategori kural ihlali"}`,
-                `● **Yetkili:** <@${interaction.user.id}>`
-              ].join("\n")
-            }).catch(() => null);
-          } catch {
-            // DM kapalıysa devam et
-          }
-        }
+        if (beforeDm) linkModerationDmCase(guild.id, `category:${sessionId}`, caseId);
+        if (!beforeDm) await notifyDm(caseId, caseNumber);
 
         await sendOwnerModerationLog(client, {
           caseId,
@@ -951,13 +1526,14 @@ export async function handleCategoryComponent(
                   `● **Yetkili:** <@${interaction.user.id}>`
                 ].join("\n")),
                 separator(),
-                textDisplay(`-# ${clean(guild.name)} • Moderasyon Sistemi`)
+                textDisplay(`-# ${clean(guild.name)} • Moderasyon Sistemi`),
+                moderationDmEntryRow(interaction.user.id)
               ]
             }
           ]
         };
 
-        await interaction.update(donePayload as never);
+        await interaction.editReply(donePayload as never);
       }
     }
   } catch (error) {

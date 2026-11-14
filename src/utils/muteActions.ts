@@ -1,5 +1,7 @@
+import { moderationDmEntryButton, moderationDmEntryRow } from "./moderationDmEntry.js";
+import { sendModerationDm } from "./moderationDmService.js";
 import { randomUUID } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, inArray, eq, sql } from "drizzle-orm";
 import {
   ButtonStyle,
   EmbedBuilder,
@@ -23,6 +25,7 @@ import { getModerationManagerRoleIds } from "./moderationActions.js";
 import { prefixUsage } from "./commandUsage.js";
 import { sendOwnerModerationLog } from "./ownerPanel.js";
 import { logger } from "./logger.js";
+import { createModerationCaseAtomic } from "./moderationCaseStore.js";
 
 const customIdPrefix = "lexnay-mute-settings";
 const maxRoleMuteDurationMs = 365 * 24 * 60 * 60 * 1000;
@@ -296,6 +299,7 @@ export async function executeMute(source: MuteSource, client: LexnayClient, inpu
 
   const caseResult = await createMuteCase(guild.id, actor.id, targetMember.id, "mute", input, settings, expiresAt);
   await maybeSendOwnerLog(client, guild.id, actor.id, targetMember.id, "mute", input, caseResult, expiresAt, settings);
+  await sendModerationDm(guild, { key: `mute:${caseResult.caseId ?? randomUUID()}`, targetId: targetMember.id, actorId: actor.id, action: "mute", reason: input.reason, phase: "after", durationMs: input.durationMs ?? null, caseId: caseResult.caseId, caseNumber: caseResult.caseNumber });
 
   await replyDeferredInfo(source, "Mute İşlemi Tamamlandı", [
     `${emojis.user} Kullanıcı: ${targetMember} (\`${targetMember.id}\`)`,
@@ -360,6 +364,7 @@ export async function executeUnmute(source: MuteSource, client: LexnayClient, in
   await revokeActiveMuteCases(guild.id, targetMember.id, actor.id);
   const caseResult = await createMuteCase(guild.id, actor.id, targetMember.id, "unmute", input, settings, null);
   await maybeSendOwnerLog(client, guild.id, actor.id, targetMember.id, "unmute", input, caseResult, null, settings);
+  await sendModerationDm(guild, { key: `unmute:${caseResult.caseId ?? randomUUID()}`, targetId: targetMember.id, actorId: actor.id, action: "unmute", reason: input.reason, phase: "after", durationMs: input.durationMs ?? null, caseId: caseResult.caseId, caseNumber: caseResult.caseNumber });
 
   await replyDeferredInfo(source, "Unmute İşlemi Tamamlandı", [
     `${emojis.user} Kullanıcı: ${targetMember} (\`${targetMember.id}\`)`,
@@ -466,6 +471,8 @@ export function parseMuteDuration(input: string): number | null {
 }
 
 export async function sweepExpiredMuteCases(client: LexnayClient): Promise<number> {
+  const ownedGuildIds = client.shard ? [...client.guilds.cache.keys()] : null;
+  if (ownedGuildIds?.length === 0) return 0;
   const now = new Date();
   const expiredMutes = await db
     .select()
@@ -473,6 +480,7 @@ export async function sweepExpiredMuteCases(client: LexnayClient): Promise<numbe
     .where(and(
       eq(moderationCases.type, "mute"),
       eq(moderationCases.status, "active"),
+      ownedGuildIds ? inArray(moderationCases.guildId, ownedGuildIds) : undefined,
       sql`${moderationCases.durationMs} is not null`,
       sql`${moderationCases.expiresAt} is not null`,
       sql`${moderationCases.expiresAt} <= ${now}`
@@ -543,6 +551,8 @@ export async function sweepExpiredMuteCases(client: LexnayClient): Promise<numbe
       }).catch((error) => {
         logger.error(`Süreli mute global logu gönderilemedi: ${moderationCase.id}`, error);
       });
+
+      await sendModerationDm(guild, { key: `mute-expire:${moderationCase.id}`, targetId: moderationCase.targetId, actorId, action: "unmute", reason, phase: "after", caseId: moderationCase.id, caseNumber: moderationCase.caseNumber });
 
       completedCount += 1;
     } catch (error) {
@@ -667,7 +677,8 @@ async function buildMuteSettingsPanel(
         button("Sonraki", `${customIdPrefix}:${selectMode === "auto" ? "page-auto-next" : "page-role-next"}:${user.id}:${Math.min((rolePage?.page ?? 0) + 1, Math.max((rolePage?.totalPages ?? 1) - 1, 0))}`, ButtonStyle.Secondary, emojiler.common.list, !rolePage || rolePage.page >= rolePage.totalPages - 1)
       ),
       actionRow(
-        button("Paneli Yenile", `${customIdPrefix}:refresh-${selectMode}:${user.id}:${rolePage?.page ?? 0}`, ButtonStyle.Secondary, emojiler.common.refresh)
+        button("Paneli Yenile", `${customIdPrefix}:refresh-${selectMode}:${user.id}:${rolePage?.page ?? 0}`, ButtonStyle.Secondary, emojiler.common.refresh),
+        moderationDmEntryButton(user.id)
       )
     )
   ];
@@ -988,16 +999,6 @@ async function createMuteCase(
   expiresAt: Date | null
 ): Promise<CaseResult> {
   try {
-    const [lastCase] = await db
-      .select({ value: sql<number>`coalesce(max(${moderationCases.caseNumber}), 0)` })
-      .from(moderationCases)
-      .where(eq(moderationCases.guildId, guildId));
-    const [lastGlobalCase] = await db
-      .select({ value: sql<number>`coalesce(max(${moderationCases.globalCaseNumber}), 0)` })
-      .from(moderationCases);
-    const caseNumber = Number(lastCase?.value ?? 0) + 1;
-    const globalCaseNumber = Number(lastGlobalCase?.value ?? 0) + 1;
-    const caseId = randomUUID();
     const now = new Date();
     const status = type === "unmute" ? "revoked" : "active";
     const metadata = {
@@ -1006,11 +1007,8 @@ async function createMuteCase(
       ...(expiresAt ? { expiresAt: expiresAt.toISOString() } : {})
     };
 
-    await db.insert(moderationCases).values({
-      id: caseId,
+    const created = createModerationCaseAtomic({
       guildId,
-      caseNumber,
-      globalCaseNumber,
       type,
       targetId,
       moderatorId: actorId,
@@ -1021,26 +1019,28 @@ async function createMuteCase(
       expiresAt,
       revokedAt: type === "unmute" ? now : null,
       revokedBy: type === "unmute" ? actorId : null,
-      metadata
+      metadata,
+      buildLogs: ({ caseNumber, globalCaseNumber }) => [{
+        action: type,
+        actorId,
+        data: {
+          caseNumber,
+          globalCaseNumber,
+          targetId,
+          reason: input.reason,
+          muteMode: settings.muteMode
+        },
+        createdAt: now
+      }]
     });
 
-    await db.insert(moderationCaseLogs).values({
-      id: randomUUID(),
-      caseId,
-      guildId,
-      action: type,
-      actorId,
-      data: {
-        caseNumber,
-        globalCaseNumber,
-        targetId,
-        reason: input.reason,
-        muteMode: settings.muteMode
-      },
-      createdAt: now
-    });
-
-    return { caseId, caseNumber, globalCaseNumber, createdAt: now, caseSaved: true };
+    return {
+      caseId: created.caseId,
+      caseNumber: created.caseNumber,
+      globalCaseNumber: created.globalCaseNumber,
+      createdAt: created.createdAt,
+      caseSaved: true
+    };
   } catch (error) {
     logger.error(`Mute sicil kaydı yazılamadı: ${type}:${targetId}`, error);
     return { caseId: null, caseNumber: null, globalCaseNumber: null, createdAt: null, caseSaved: false };
@@ -1110,7 +1110,7 @@ async function replyDeferredInfo(
   const embed = buildInfoEmbed(source, title, lines, color, footerName);
 
   if ("editReply" in source && (source.deferred || source.replied)) {
-    await source.editReply({ embeds: [embed] });
+    await source.editReply({ embeds: [embed], components: [moderationDmEntryRow(source.user.id)] });
     return;
   }
 
@@ -1127,11 +1127,11 @@ async function replyInfo(
   const embed = buildInfoEmbed(source, title, lines, color, footerName);
 
   if (!("author" in source)) {
-    await source.reply({ embeds: [embed], ephemeral: true });
+    await source.reply({ embeds: [embed], components: [moderationDmEntryRow(source.user.id)], ephemeral: true });
     return;
   }
 
-  await source.reply({ embeds: [embed] });
+  await source.reply({ embeds: [embed], components: [moderationDmEntryRow(source.author.id)] });
 }
 
 async function replySource(source: MuteSource, payload: { components: never; flags: number }): Promise<void> {
@@ -1193,11 +1193,11 @@ function buildMuteUsageEmbed(source: MuteSource, settings: MuteSettings): EmbedB
 
 async function replyEmbed(source: MuteSource, embed: EmbedBuilder): Promise<void> {
   if ("user" in source) {
-    await source.reply({ embeds: [embed], ephemeral: true });
+    await source.reply({ embeds: [embed], components: [moderationDmEntryRow(source.user.id)], ephemeral: true });
     return;
   }
 
-  await source.reply({ embeds: [embed] });
+  await source.reply({ embeds: [embed], components: [moderationDmEntryRow(source.author.id)] });
 }
 
 function formatDuration(milliseconds: number): string {

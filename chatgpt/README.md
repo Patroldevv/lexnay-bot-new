@@ -39,7 +39,7 @@ Discord.js v14, TypeScript ve SQLite (Drizzle ORM + Node yerleşik `node:sqlite`
 - [ ] [SİSTEM 5] HoneyPot Sistemi (Gizli tuzak kanalları ve otomatik kalıcı ban)
 - [ ] [SİSTEM 6] Kayıt Sistemi (Nors-Bot Tarzı: İsim-Yaş, Erkek/Kadın, İsim Geçmişi, Oto-Rol)
 - [ ] [SİSTEM 7] Ekonomi Sistemi (OwO-Bot Tarzı: Daily, Work, Crime, Rob, Coinflip, Slots, Blackjack, Mağaza)
-- [ ] [SİSTEM 8] Seviye Sistemi (Tatsu-Bot Tarzı: Canvas Seviye Kartı, Metin/Ses XP, Rol Ödülleri)
+- [x] [SİSTEM 8] Seviye Sistemi (Canvas Rank Kartı, Metin/Ses XP, Rol Ödülleri; yerel uygulama tamamlandı, canlı Discord kabulü açık)
 - [ ] [SİSTEM 9] Partnerlik Sistemi (Dark-Partner Tarzı: Otomatik metin/link kontrolü, Sorumlu Sayacı)
 - [ ] [SİSTEM 10] Özel Oda Sistemi (Tempvoice / J2C: V2 Kontrol Paneli)
 - [ ] [SİSTEM 11] Destek (Ticket) Sistemi (Components V2, Transkript Loglama)

@@ -19,6 +19,7 @@ const customIdPrefix = "lexnay-ping";
 const emojis = emojiler.ping;
 
 const command: LexnayCommand = {
+  skipOnboarding: true,
   prefix: {
     names: ["ping", "gecikme"],
     async execute(message, _args, client) {

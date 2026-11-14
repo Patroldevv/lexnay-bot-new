@@ -804,3 +804,328 @@ Commit tarihi: (Hazır, commit bekliyor)
   2. Moderasyon kalite işi: mevcut ceza komutlarının canlı Discord test matrisi.
   3. Neden sistemi eksik komutları: `/neden-aramızda-değil`, `/neden-ceza-yedim`.
   4. Canlı Discord ortamı için `npm run deploy:commands` çalıştırılarak yeni slash komutlarının (`/warn`, `/unwarn`, `/mod-sicil`, `/ceza-bilgi`, `/ceza-kategori`, `/ceza-uygula`) Discord API'ye deploy edilmesi.
+
+## 4 Kasım 2026 Devir Kaydı
+
+İşlemi yapan: Antigravity (Google DeepMind)
+
+İşlem tarihi: 04.11.2026 19:05:00
+
+Commit tarihi: 04.11.2026 19:05:00
+
+### Yapılan işler
+
+- Ceza Kategorileri & Otomatik Katlanan Ceza Zinciri Sistemi Kapsamlı Geliştirildi:
+  - Kullanıcı geri bildirimi doğrultusunda **Spam ve Flood** kategorisinde 2. basamak timeout süresi 15 dakikadan **10 dakikaya** (`10 * 60 * 1000`) optimize edildi.
+  - Kategori sayısı 11'e çıkarıldı: `spam` (Spam ve Flood), `kufur` (Küfür ve Hakaret), `reklam` (Reklam ve Tanıtım), `troll` (Troll ve Kışkırtma), `nsfw` (NSFW İçerik), `saygisizlik` (Yetkiliye Saygısızlık), `dini-milli` (Dini/Milli Değerler), `doxxing` (Tehdit/Doxxing), `ses-troll` (Ses Kanalı Troll & Soundpad), `hile-bot` (Hile/Selfbot), `etiket-spam` (Rol/Yetkili Etiketleme).
+  - 3 Hazır Ceza Şablonu (Presets) eklendi: `Standart Şablon` (11 kategori), `Katı Şablon` (sıkı yaptırımlar), `Hafif Şablon` (ılımlı/topluluk yaptırımları).
+  - `/ceza-kategori` ve `/ceza-uygula` komutlarına Discord Autocomplete desteği eklendi; yetkililer kategori yazarken anlık canlı arama yapılır.
+  - `/ceza-kategori` komutuna `detay <id>`, `düzenle <id>`, `sıfırla` ve `varsayılan-yükle [şablon]` alt komutları ve prefix karşılıkları eklendi.
+  - Components V2 Kategori Detay Kartı (`buildCategoryDetailPayload`) ve yönetim paneli seçim menüsü geliştirildi: Kategori durumu, basamaklar, süreler, tek tıkla `Aktif/Pasif Yap`, `Kategoriyi Sil` ve `Listeye Dön` butonları eklendi.
+  - İnfaz motorunda `mute` ve `jail` yaptırımları gerçek servislere ve fallback akışlarına bağlandı: Mute rolü yoksa otomatik Discord timeout uygulanır; Jail servisi kapalıysa yine timeout'a dönüştürülerek ceza asla kaybolmaz.
+- Test Paketi (`tests/punishmentCategories.test.mjs`):
+  - 6 birim ve entegrasyon testi ile presets, 10m spam timeout, detay paneli ve buton aksiyonları doğrulandı.
+
+### Test / doğrulama
+
+- `node --import tsx --test tests/punishmentCategories.test.mjs`: 6/6 geçti.
+- `node --import tsx --test tests/*.test.mjs`: 222/222 geçti (%100 başarı).
+- `npm run typecheck`: Sıfır hata.
+- `npm run build`: Sıfır hata.
+
+### Git durumu
+
+- Değişen dosyalar:
+  - `src/utils/punishmentCategories.ts`
+  - `src/commands/Moderasyon +/ceza-kategori.ts`
+  - `src/commands/Moderasyon +/ceza-uygula.ts`
+  - `tests/punishmentCategories.test.mjs`
+  - `chatgpt/tamamlananlar.md`
+  - `chatgpt/yapilacaklar.md`
+  - `chatgpt/notlar.md`
+  - `chatgpt/commit.md`
+  - `README.md`
+
+### Sonraki kişi için notlar
+
+- Sıradaki moderasyon işi: Merkezi `/mod` ve `{prefix}mod` Components V2 yönetim paneli.
+- Canlı Discord ortamı için `npm run deploy:commands` çalıştırılarak yeni slash komutlarının (`/warn`, `/unwarn`, `/mod-sicil`, `/ceza-bilgi`, `/ceza-kategori`, `/ceza-uygula`) Discord API'ye deploy edilmesi.
+
+## 4 Kasım 2026 HoneyPot Sistemi Devir Kaydı
+
+İşlemi yapan: Antigravity (Google DeepMind)
+
+İşlem tarihi: 04.11.2026 19:34:00
+
+Commit tarihi: 04.11.2026 19:34:00
+
+### Yapılan işler
+
+- **HoneyPot (Tuzak Kanal) Güvenlik Sistemi (SİSTEM 5)** Baştan Sona Geliştirildi:
+  - Veritabanı şeması (`src/database/schema/honeypot.ts`) ve SQLite migration'ları (`src/database/index.ts`) eklendi (`honeypot_settings`).
+  - Referans görsel tasarımıyla birebir uyumlu Components V2 AI uyarı kartı (`buildHoneypotWarningPayload`) hazırlandı:
+    - `🤖 HONEYPOT AI - BURAYA MESAJ GÖNDERMEYİN` başlığı.
+    - AI koruma, çalınmış hesap / selfbot uyarısı ve infaz cezası vurgusu.
+    - Canlı durum ve sayaç butonları (`Kicks: X` / `Bans: X`, `🤖 AI: Aktif`, `Toplam: X`).
+  - Otomatik kanal kurulum servisi (`setupHoneypotChannel`): `#🍯・honeypot` kanalı, izin overwriteları ve uyarı kartı sabitlemesi tek tıkla yapılır.
+  - Dinleme ve ceza infaz motoru (`handleHoneypotMessage`):
+    - Bellek içi kanal ID cache (`honeypotChannelCache`) ile normal sunucu trafiğine sıfır gecikme.
+    - Bot sahibi, sunucu sahibi, yönetici ve muaf roller bypass edilir.
+    - Mesaj anında silinir, ayarlı ceza (`ban`, `kick`, `jail`, `timeout`) uygulanır, DM bildirimi gönderilir, `moderation_cases` ve `moderation_case_logs` siciline yazılır, bot sahibi loguna iletilir ve tuzak kartı sayaçları canlı güncellenir.
+  - Components V2 HoneyPot Yönetim Paneli (`src/utils/honeypotPanel.ts`): Sistem aç/kapat, kanal kur, ceza seçimi, sayaç sıfırlama, kanal silme butonları.
+  - Hibrit Komut (`src/commands/Koruma +/honeypot.ts`): `/honeypot [panel | kur | ceza | durum | kart-yenile | sıfırla]` ve `l!honeypot` prefix aliasları.
+  - Olay yönlendirmeleri (`src/events/messageCreate.ts`, `src/events/interactionCreate.ts`, `src/events/channelDelete.ts`).
+  - Test paketi (`tests/honeypot.test.mjs`): 6 kapsamlı birim ve entegrasyon testi eklendi.
+
+### Test / doğrulama
+
+- `node --import tsx --test tests/honeypot.test.mjs`: 6/6 geçti.
+- `node --import tsx --test tests/*.test.mjs`: 228/228 geçti (%100 başarı).
+- `npm run typecheck`: Sıfır hata.
+- `npm run build`: Sıfır hata.
+
+### Git durumu
+
+- Yeni dosyalar:
+  - `src/database/schema/honeypot.ts`
+  - `src/utils/honeypotService.ts`
+  - `src/utils/honeypotPanel.ts`
+  - `src/commands/Koruma +/honeypot.ts`
+  - `tests/honeypot.test.mjs`
+  - `honeypot_plan.md`
+- Değişen dosyalar:
+  - `src/database/schema/index.ts`
+  - `src/database/index.ts`
+  - `src/events/messageCreate.ts`
+  - `src/events/interactionCreate.ts`
+  - `src/events/channelDelete.ts`
+  - `chatgpt/tamamlananlar.md`
+  - `chatgpt/yapilacaklar.md`
+  - `chatgpt/notlar.md`
+  - `chatgpt/commit.md`
+  - `README.md`
+
+## 7 Kasım 2026 Seviye Sistemi Uygulaması
+
+- Dal: `codex/level-system`; önceki çalışma ağacı değişiklikleri korunmuştur, commit/push yapılmadı.
+- Yeni seviye şeması, atomik XP servisi, V2 komut/panelleri, ses takipçisi, bildirim ve rol yeniden deneme işçisi eklendi.
+- Unicode emoji kullanılmadı; `src/emojiler.ts` ikonları kullanıldı.
+- Bağımsız incelemede çift onay, rol API hatasından sonra onay tekrarı, eski ödül rolünün kalması, sık ses eventinde saniye kaybı ve kuyruk tıkanması giderildi.
+- Canlı deploy yapılmadı; opsiyonel canvas rank görseli açık. Gerçek Discord izinleri/mobil/shard kabulü takip edilmelidir.
+- Doğrulama: tüm test paketi 275/275; son slash yanıt gecikmesi değişikliği sonrası panel testleri 10/10. Typecheck/build kontrol edildi. Canlı Discord işlemi yapılmadı.
+
+### 7 Kasım 2026 Seviye Paneli Kullanılabilirlik Güncellemesi
+
+- Ana ekrandaki rol/kanal dropdownları ayrı butonlarla açılan 15 seçenekli sayfalı listelere dönüştürüldü. Diğer sayfalardaki seçimler korunuyor.
+- Ödül rol ID girişi kaldırıldı; seviye modalından sonra rol adıyla seçim, mevcut ödülü düzenleme/kaldırma ekranı eklendi.
+- Silinen seçimler yenilemede temizleniyor; entegrasyon rolleri muafiyet/yönetim listesinde destekleniyor.
+- Panel ve servis testleri 30/30; typecheck/build doğrulandı. Canlı Discord görünüm kontrolü kullanıcı ortamında takipte.
+
+### Seviye Paneli Dört Dropdown Düzeni
+
+- Tüm seçim ekranlarında sayfa başına dört menü/60 seçenek. Her menü kendi 15 seçeneğini değiştirir.
+- 121 seçenekli senaryoda 60/60/1 dağılımı; aynı sayfada menüler arası seçim koruma ve menü dışı değer reddi test edildi. Panel testleri 19/19 geçti.
+
+### Canvas Rank Kartı
+
+- Yeni `src/utils/rankCard.ts`: 1200×500 PNG; avatar, seviye/sıra, Türkçe font, XP barı ve metin/ses/toplam ayrımı.
+- `@napi-rs/canvas` bağımlılığı ve lisanslı DejaVu fontları eklendi; görseller Components V2 Type12 Media Gallery olarak paylaşılıyor.
+- Hatalı/eksik avatar ve native renderer için fallback, CDN zaman/boyut sınırı ve en fazla iki eşzamanlı görsel üretimi.
+- Önizlemeler: `output/rank/rank-preview.png`, `output/rank/rank-long-name.png`. Canlı Discord kabulü açık.
+- Doğrulama: tüm paket 290/290; son dosya izni dönüşü ve avatar çizimi kontrolleriyle hedef testler 26/26. Typecheck/build başarılı. Türkçe/uzun isim ve sıfır XP önizlemeleri görsel olarak incelendi.
+
+### Seviye Sorgusu ve Ayar Formları
+
+- Görseldeki `seviye @üye` kullanım hatasının nedeni eksik doğrudan hedef ayrıştırmasıydı; mention/ID/argümansız sorgu desteklendi.
+- Yönetim `seviye panel` veya `seviye-ayar` ile; yardım örnekleri ayrı satırlara alındı.
+- XP ayarları tek değerli ayrı mesaj/ses/zorluk formları ve çok satırlı bildirim metni formuyla sadeleştirildi. Yetki/revizyon kontrolü korunuyor.
+- Canvas başlık rengi beyaz; önizleme güncellendi.
+
+### Seviye Sistemi Son Kontrolü
+
+- Komutlar, V2 panel yetkilendirmesi/revizyonları, mesaj ve ses XP akışları, yeniden başlatma toparlaması, ödül tekrar kuyruğu, rank/top, çekiliş şartı ve Canvas ek yenilemesi gözden geçirildi.
+- Yeni hata bulunmadı. Tüm test paketi 295/295; `npm run typecheck`, `npm run build` ve `git diff --check` başarılı.
+- README ve görev listelerinde SİSTEM 8 yerel uygulama olarak tamamlandı. Canlı Discord slash deploy, mobil/masaüstü ve shard kabulü açık kaldı.
+
+## Sunucu Tagı Ödül Modülü
+
+- `/tag-odul` ve prefix `tag-ödül` Components V2 paneli eklendi. Sistem, rol ve mesaj özellikleri bağımsız açılıp kapanıyor; role/channel select ve mesaj şablonu düzenleme var.
+- `primaryGuild.identityGuildId` eşleşmesi esas alındı. Tag kalkınca yalnızca botun verdiği kayıtlı rol alınır; elle mevcut rol korunur.
+- `guildMemberUpdate` ve `guildMemberAdd` akışlarına taze profil kontrolü eklendi; ayar değişiklikleri izlenen üyelerde uzlaştırılıyor.
+- Doğrulama: 302/302 test, `npm run typecheck`, `npm run build` ve `git diff --check` başarılı. Slash deploy/canlı Discord testi yapılmadı.
+
+### Tag Paneli Seviye Paneliyle Eşleştirildi
+
+- Ana ekran rol/kanal seçim butonlarına dönüştürüldü; her seçim ekranı dört menü × 15 seçenek, önceki/sonraki, yenileme, temizleme ve geri dönüş içerir.
+- 121 rol/kanalda 60/60/1 sayfalama, seçim koruma, başka menüden değer gönderme reddi ve boş liste testleri eklendi; ilgili 8 test ve typecheck başarılı.
+- Ayar revizyonu ile panel görünüm revizyonu ayrıldı. Ayar kaydedildikten sonraki rol eşitleme hatası artık kayıt başarısızlığı olarak gösterilmiyor.
+
+### Tag Sistemi Uçtan Uca Son Kontrol
+
+- Profilde yalnız tag değişimini UserUpdate ve cache dışında kalan üyeleri GuildMemberAvailable ile yakala; ağ hatasında cache'e düşüp rol silme davranışını kaldır.
+- Profil sorgusu sırasında ayar değişikliğini yeniden oku; rol başarısızlığının bağımsız duyuruyu durdurmasını engelle. Jail geri yükleme kaydı açıkken tag rolü işlemlerini beklet.
+- Açılışta/30 saniyede bir bilinen üye ve atamalar için sunucu başına 20 kişilik dönen onarım turu eklendi. Geçmiş duyuru gönderilmez; ayrılan üye kayıtları temizlenir.
+- 309/309 otomatik test, typecheck, build ve diff kontrolü başarılı. Yerel uygulama tamamlandı; canlı Discord kabulü ve slash deploy açık.
+
+## Menü/Buton Rol Panelleri
+
+- Yeni rolePanels şeması, rolePanelService/Admin/Public modülleri ve hibrit rol-panel komutu. InteractionCreate üzerinden kalıcı public ve kullanıcıya/yöneticiye özel etkileşimler yönlendirilir.
+- SQLite taslak/yayın snapshotları, CAS, rol güvenliği, panel başına davranış/sınırlar ve günlük. İşlemler yalnız üyenin ilgili rollerini add/remove ile değiştirir.
+- Büyük listeler 4×15; kişisel menü60/buton20 rol/sayfa. Public mesaj başka üyelerin gezinmesinden etkilenmez.
+- 12 yeni odak testi dahil tüm paket 329/329; typecheck/build/diff başarılı. Canlı Discord işlemi, commit/push ve slash deploy yapılmadı.
+
+## 8 Kasım 2026 Menü/Buton Rol Son Kontrolü
+
+- Mevcut rol sayısı düşürülmüş üst sınırı aşıyorsa yeni rol eklemeden kademeli kaldırmaya izin ver.
+- Üyenin kanal erişimi ve gerekli rollerini mutasyon girişinde tekrar kontrol et; işlemin kendi kaldırdığı önkoşul nedeniyle tek rol geçişini yarıda bırakma.
+- Yayın sırasında yönetici yetkisini yeniden sorgula; aktivasyonu taslak revizyonuna bağlayarak başka işlemden durdurmayı koru.
+- Başarılı rol işleminin sonucunu ekran/REST hatasında koru ve Yenile sun. Başarısız deferUpdate kişisel oturumu busy bırakmasın; yönetim kontrollerini REST öncesi defer et.
+- 20 odak testi dahil tüm paket 337/337; typecheck, build ve diff kontrolü başarılı. Canlı Discord/deploy/commit/push yapılmadı.
+
+## 8 Kasım 2026 Ceza DM Ayarları
+
+- moderationDm şeması ve ortak teslimat/şablon servisi; moderationDmPanel ve hibrit ceza-dm komutu eklendi. V2 ve merkezi Discord ikonları kullanılır.
+- Mevcut warn/unwarn/kategori/HoneyPot hedef DM'leri ortak göndericiye taşındı; ban/kick öncesi, diğer cezalar ve kaldırmaları sonrası gönderim. Jail kaynaklı çift bildirim bastırıldı.
+- 50007 ve diğer API kodları ayrı, ceza hatadan bağımsız; idempotent teslimat ve ceza bağlantısı. Mevcut log kuyruğuna isteğe bağlı V2 biçimi eklendi; legacy log biçimi korunuyor.
+- İncelemede HoneyPot'ta olmayan/başarısız hedefe başarı kaydı ve DM, eksik tempban kaldırma DM'si ve eski şablon kurtarma butonu bağlamı düzeltildi.
+- 351 senaryo (26 dosya), typecheck/build/diff kontrolü başarılı. Commit/push ve gerçek Discord deploy/DM gönderimi yapılmadı.
+
+- 2026-11-08 Ceza DM son denetimi tamamlandı: gönderim/kapama, kalıcı idempotency, başarısız DM logu, ceza sırası, çift bildirim, panel sahipliği/güncel yetki/CAS ve kısayol akışları incelendi. Yeni hata bulunmadı. Belirsiz gönderimin tekrar denenmemesi, sunucular arası anahtar ayrımı, bot ve başka kullanıcıya test gönderiminin engellenmesi ek regresyonla doğrulandı. 9 ilgili dosyada 116 senaryo başarılı. Canlı Discord kabulü ve slash deploy ayrıca bekliyor.
+
+## 8 Kasım 2026 — Süreli Rol
+
+- SQLite niyet kaydı, açılış/30 sn scheduler, yarım işlem uzlaştırma ve izin/API hatası sonrası yeniden deneme eklendi. Süre 1 sn–365 gün.
+- Hibrit sureli-rol komutu: panel/ver/guncelle/sonlandir. V2 panelde kullanıcı seçimi, 4 × 15 rol seçeneği/sayfa, süre modalı, aktif kayıtlar ve erken sonlandırma var.
+- Mevcut role sahip üye reddedilir; güncel aktör/bot yetkisi ve hiyerarşi denetlenir. Kayıt sürümü eski panelin yeni/değişmiş kayda müdahalesini engeller.
+- Canlı Discord kabulü ve slash deploy ayrıca açık.
+- Doğrulama: 12 süreli rol testi ve 14 ilgili panel regresyonu, typecheck/build ve diff kontrolü başarılı.
+
+- 2026-11-08 Süreli rol son denetimi tamamlandı: üye dropdown’ı kaldırıldı. `l!sureli-rol @kullanıcı` / ID ve `/sureli-rol panel kullanici` hedefe bağlı panel açar; üyenin sunucuda bulunması denetlenir. Rol listesi bot verisini tazeler. 15 süreli rol + 14 panel regresyonu, typecheck/build/diff başarılı. İncelenen akışlarda yeni engelleyici hata bulunmadı; canlı kabul ve slash deploy açık.
+
+## 8 Kasım 2026 — Gelişmiş Yardım
+
+- [x] Dinamik yüklenen katalog/kategoriler ve tekil sayılar; V2 kategori/sistem/bot bilgisi menüleri, özel ikonlar ve bağlantılar.
+- [x] Türkçe/alias arama modalı ve doğrudan yardım araması; prefix/slash/alt komut/seçenek/yetki detayları ve sistem rehberleri.
+- [x] Sahip/mesaj/bağlam/revizyon/TTL/busy kontrolü, sayfalama ve edit hata toparlama; owner komutları yalnız özel slash/DM yardımında görünür.
+- [x] 13 yardım testi + 29 ilgili panel regresyonu, typecheck/build/diff başarılı.
+- [ ] Slash arama alanı deploy ve gerçek Discord masaüstü/mobil kabulü.
+
+- 2026-11-08 Yardım son denetimi tamamlandı. Üç hata düzeltildi: aramada boşluk/prefix harf farkı; public yanıtlanmış etkileşimi özel sanarak owner kataloğunu açma; uzun API hata metninin Discord sınırını aşması. Üçü de önce başarısız sonra başarılı regresyonla doğrulandı. 16 yardım + 29 panel testi, typecheck/build/diff başarılı. Kaynak ve yerel test kapsamı tamamlandı; slash deploy/canlı Discord kabulü açık.
+
+## 8 Kasım 2026 — Karşılama Sistemi
+
+- [x] karşılama-panel/karşılama ve ASCII prefix alias, /karsilama V2 paneli. Kalıcı ayar, CAS, ayrı giriş/ayrılma/DM, bot filtresi ve sınırlı üye mention.
+- [x] 4×15 kanal seçimi/sayfa, üç şablon, avatar/bilgi/renk, özel önizleme, 15 sn deneme cooldown ve onaylı sıfırlama.
+- [x] Güvenlik kontrolleri sonrası üyelik kontrolü; kalıcı olay/teslimat ve rejoin ayrımı; kanal/DM bağımsızlığı, belirsiz sonuçta yeniden göndermeme ve 90 gün sınırlı temizlik.
+- [x] Son inceleme yarış/partial/offline oturum senaryoları düzeltildi; 21 karşılama + 131 ilgili regresyon, typecheck/build/diff başarılı.
+- [ ] Slash deploy ve gerçek Discord giriş/ayrılma/DM, masaüstü/mobil kabulü.
+
+- 2026-11-08 Karşılama görünümü: mesaj ve üye bilgileri tek section metninde birleştirilerek avatar kaynaklı boşluk kaldırıldı. Görünüm paneline Normal Metin / V2 Kart seçimi eklendi; giriş/ayrılma/DM için ortak, kalıcıdır. Metin çıktısı şablonla sınırlı, 2000 karakter; metin önizlemesi ephemeral olup V2 bayrağı taşımaz. Kart varsayılanı ve mevcut ayarlar korunur. 24 karşılama testi, typecheck/build/diff başarılı.
+
+- 2026-11-08 Karşılama son tam denetimi tamamlandı. Ayrılma mesajı kanal sorgusunda beklerken rejoin olursa eski Güle Güle mesajı artık gönderilmez; gerçek leave için absent + aynı session şartı eklendi. Hata önce başarısız sonra başarılı regresyonla doğrulandı. Eski format ayarı uyumluluğu, düz metin join/leave/DM, eşzamanlı tıklama ve stale modal/CAS testleri eklendi. 27 karşılama + 131 regresyon (158 senaryo), typecheck/build/diff başarılı. Kaynak/yerel kapsam tamamlandı; canlı Discord ve deploy açık.
+
+## 8 Kasım 2026 — AFK Sistemi
+
+İşlemi yapan: Antigravity (Google DeepMind)
+
+İşlem tarihi: 08.11.2026 23:15:00
+
+Commit tarihi: (Hazır, commit bekliyor)
+
+### Yapılan işler
+
+- **AFK Sistemi (SİSTEM 16)** Baştan Sona Geliştirildi:
+  - Veritabanı şeması (`src/database/schema/afk.ts`) ve SQLite migration'ları (`src/database/index.ts`) eklendi (`afk_users`).
+  - Hızlı bellek içi önbellekleme katmanı (`initAfkCache`, `afkCache`) ile bot açılışında DB'deki tüm aktif AFK kayıtları önbelleğe yüklenir; sunucu trafiğinde sıfır ek veritabanı sorgusu oluşturulur.
+  - Hibrit komut (`src/commands/Yardımcı/afk.ts`): `/afk [sebep]` ve `l!afk [sebep]` eklendi. Sebep opsiyoneldir (varsayılan: "Belirtilmedi", maks 250 karakter).
+  - Takma ad (nickname) yönetimi (`applyAfkNickname`, `restoreAfkNickname`):
+    - Kullanıcı AFK moduna girdiğinde adı `[AFK] Kullanıcı` olarak güncellenir.
+    - Discord'un 32 karakter sınırına uygun olarak orijinal ad otomatik 26 karaktere kırpılır.
+    - Botun yetkisinin yetmediği durumlarda (sunucu sahibi, rol hiyerarşisi, eksik izin) sessizce yakalanır; hata fırlatmaz ve AFK kaydı yine de başarıyla uygulanır.
+    - AFK'dan çıkıldığında kullanıcının orijinal takma adı otomatik geri yüklenir.
+  - Components V2 Arayüz Standardı:
+    - AFK Giriş Kartı (`buildAfkSetPayload`): `type: 17` Container, `type: 9` Section, `type: 11` Thumbnail, sebep, başlangıç relative timestamp (`<t:...:R>`). Section bileşenleri Discord API kuralına (maksimum 3 alt bileşen) uygun olarak tek birleştirilmiş `textDisplay` içinde düzenlendi.
+    - Hoş Geldin / Dönüş Kartı (`buildAfkReturnPayload`): Toplam kalınan AFK süresi (`formatAfkDuration`), son sebep özeti ve 8 saniyede otomatik silinme (`setTimeout`).
+    - Etiketleme (Mention) Kartı (`buildAfkMentionPayload`): Kullanıcının AFK olduğu, sebebi ve ne kadar süredir AFK olduğu bilgisiyle yanıt verilir; sohbeti kirletmemesi için 8 saniyede otomatik silinir.
+  - Olay Dinleme ve Entegrasyon:
+    - `src/events/messageCreate.ts`: Mesaj gönderildiğinde kullanıcının AFK'dan çıkışı ve etiketlenen kullanıcıların AFK durum kontrolü işlenir.
+    - Grace Period (5 saniye): Yanlışlıkla peş peşe yazılan mesajların AFK'yı bozmasını engeller.
+    - Komut Koruması: `l!afk` komutunun kendisi AFK çıkışı olarak değerlendirilmez.
+    - Mention Spam Koruması (`shouldNotifyMention`): Aynı kanalda aynı AFK üyenin 10 saniye içinde peş peşe etiketlenmesi durumunda bot mesaj tekrarı yapmaz.
+    - `src/events/ready.ts`: Bot açılışında `initAfkCache()` çağrısı eklendi.
+  - Test Paketi (`tests/afk.test.mjs`):
+    - 9 kapsamlı birim ve entegrasyon testi eklendi (süre formatlama, kalıcılık, önbellek, izin/uzunluk kırpma, sunucu sahibi koruması, kanal cooldown, grace period, mention bildirimi ve Components V2 yapı doğrulaması).
+
+### Test / doğrulama
+
+- `node --import tsx --test tests/afk.test.mjs`: 9/9 geçti (%100 başarı).
+- `node --import tsx --test tests/*.test.mjs`: 421/421 geçti (%100 başarı, sıfır hata).
+- `npm run typecheck`: Sıfır hata.
+- `npm run build`: Sıfır hata.
+
+### Git durumu
+
+- Yeni dosyalar:
+  - `src/database/schema/afk.ts`
+  - `src/utils/afkService.ts`
+  - `src/commands/Yardımcı/afk.ts`
+  - `tests/afk.test.mjs`
+- Değişen dosyalar:
+  - `src/database/schema/index.ts`
+  - `src/database/index.ts`
+  - `src/events/ready.ts`
+  - `src/events/messageCreate.ts`
+  - `README.md`
+  - `chatgpt/yapilacaklar.md`
+  - `chatgpt/tamamlananlar.md`
+  - `chatgpt/notlar.md`
+  - `chatgpt/commit.md`
+
+### Sonraki kişi için notlar
+
+- AFK sistemi yerel olarak test edilmiş ve tamamlanmıştır.
+- Canlı Discord ortamı için `npm run deploy:commands` çalıştırılarak yeni `/afk` slash komutunun Discord API'ye yüklenmesi gerekmektedir.
+
+## 14 Kasım 2026 — Hata Düzeltmeleri ve Neden Aramızda Değil (SİSTEM 19)
+
+İşlemi yapan: Antigravity (Google DeepMind)
+
+İşlem tarihi: 14.11.2026 11:32:00
+
+Commit tarihi: (Hazır, commit bekliyor)
+
+### Yapılan işler
+
+- **4 Kritik Bug & Risk Düzeltildi:**
+  1. **Anti-Nuke Whitelist Role Cache Bypass (`src/utils/antiNukeService.ts`)**: `isBypassed` senkron test uyumu korunarak `isExecutorBypassed` eklendi; `whitelistRoleIds` tanımlıyken üye cache sweeper tarafından temizlendiyse `guild.members.fetch(executorId)` ile üye çekilip rol muafiyeti doğrulanır.
+  2. **Atomik `caseNumber` & `globalCaseNumber` Üretimi (`src/utils/moderationCaseStore.ts`)**: Eşzamanlı moderasyon işlemleri ve çoklu shard yazımlarında çakışmayı önlemek için `BEGIN IMMEDIATE` tabanlı `createModerationCaseAtomic` yazıldı; tüm `moderation_cases` ekleme noktaları (`moderationActions.ts`, `antiNukeService.ts`, `honeypotService.ts`, `punishmentCategories.ts`, `muteActions.ts`, `channelModerationActions.ts`, `clear.ts`, `managerAlerts.ts`, `jailService.ts`) ortak yardımcıyı kullanacak şekilde birleştirildi.
+  3. **`/neden yasaklandım` & `/sunucular-yasaklandığım` Shard ve Yetki Koruması (`src/utils/bannedGuildsPanel.ts`)**: `collectBannedGuilds` ve `buildBannedGuildReasonPanel`, `client.shard.broadcastEval` ile tüm shardları tarayacak şekilde güncellendi; başkasının tüm sunuculardaki banlarını listeleme yalnızca bot sahiplerine (`isOwner`), tek sunucu ban sebebi sorgusu ise kendi veya hedef sunucuda moderasyon/ban yetkisine sahip kullanıcılara sınırlandı.
+  4. **Koruma Menüsü Etiketi (`src/utils/protectionPanel.ts`)**: Select menüsündeki `Anti-Nuke (Yakında)` ibaresi kaldırıldı (`Anti-Nuke`).
+- **Neden Aramızda Değil Sistemi (SİSTEM 19) — Components V2:**
+  - `src/database/schema/moderation.ts` & `src/database/index.ts`: `member_leave_logs` tablosu ve arama/tekil-audit-entry indeksleri eklendi.
+  - `src/utils/memberLeaveService.ts`: `guildMemberRemove` sırasında ayrılma sebebini (`left` / `kicked` / `banned` / `unknown`) `moderation_cases`, ban listesi ve audit loglarla eşleştirerek kaydeder; `guildAuditLogEntryCreate` (`MemberKick`, `MemberBanAdd`) ve `guildBanAdd` üzerinden gecikmeli gelen audit logları son kayda bağlar; önceden kaydı olmayan kullanıcılar için geriye dönük denetim/ceza taraması (fallback) ve cross-shard sorgu desteği sağlar.
+  - `src/utils/memberLeavePanel.ts`: Components V2 arayüzü (`container`, `section`, `thumbnail`, `textDisplay`, sebep filtresi `StringSelectMenu`, sayfalama/yenile/sil butonları), merkezi `emojiler.ts` ikonları, panel sahibi ve moderasyon yetki denetimi eklendi.
+  - `src/commands/Moderasyon +/neden-aramızda-değil.ts`, `src/commands/Moderasyon +/neden.ts`, `src/events/guildMemberRemove.ts`, `src/events/guildAuditLogEntryCreate.ts`, `src/events/guildBanAdd.ts`, `src/events/interactionCreate.ts`: `/neden-aramızda-değil`, prefix `nedenaramızdadeğil` / `neden aramızda-değil` ve `/neden komut:Neden aramızda değil` bağlandı (`(yakında)` kaldırıldı).
+
+### Test / doğrulama
+
+- `npm run typecheck`: Sıfır hata.
+- `npm run build`: Sıfır hata.
+- `node --import tsx --test tests/*.test.mjs`: **466/466** test geçti (`tests/bugFixes.test.mjs`, `tests/nedenAramizdaDegil.test.mjs`, `tests/antinuke.test.mjs` ve `tests/protection.test.mjs` regresyon testleri dahil).
+
+### Git durumu
+
+- Yeni dosyalar:
+  - `src/utils/moderationCaseStore.ts`
+  - `src/utils/memberLeaveService.ts`
+  - `src/utils/memberLeavePanel.ts`
+  - `src/commands/Moderasyon +/neden-aramızda-değil.ts`
+  - `tests/bugFixes.test.mjs`
+  - `tests/nedenAramizdaDegil.test.mjs`
+- Değişen dosyalar: `src/utils/antiNukeService.ts`, `src/utils/protectionPanel.ts`, `src/utils/moderationActions.ts`, `src/utils/honeypotService.ts`, `src/utils/punishmentCategories.ts`, `src/utils/muteActions.ts`, `src/utils/channelModerationActions.ts`, `src/commands/Moderasyon +/clear.ts`, `src/utils/managerAlerts.ts`, `src/utils/jailService.ts`, `src/utils/bannedGuildsPanel.ts`, `src/commands/Moderasyon +/neden.ts`, `src/database/schema/moderation.ts`, `src/database/index.ts`, `src/events/guildMemberRemove.ts`, `src/events/guildAuditLogEntryCreate.ts`, `src/events/guildBanAdd.ts`, `src/events/interactionCreate.ts`, `tests/antinuke.test.mjs`, `tests/protection.test.mjs`, `README.md`, `chatgpt/yapilacaklar.md`, `chatgpt/notlar.md`, `chatgpt/commit.md`.
+
+### Sonraki kişi için notlar
+
+- Yeni `/neden-aramızda-değil` komutu ve güncellenen `/neden` seçenekleri için canlı Discord öncesi `npm run deploy:commands` çalıştırılmalıdır.
+- Neden Sistemi'nden yalnızca `Neden ceza yedim` kaldı.
+

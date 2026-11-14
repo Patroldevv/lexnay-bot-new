@@ -4,6 +4,7 @@ import { prefixUsage } from "../../utils/commandUsage.js";
 import { buildMainMenuMessage } from "../../utils/mainMenuPanel.js";
 
 const command: LexnayCommand = {
+  skipOnboarding: true,
   slash: {
     data: new SlashCommandBuilder()
       .setName("bot")

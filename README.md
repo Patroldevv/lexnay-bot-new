@@ -38,9 +38,9 @@ Bu dosya ana proje özeti olarak güncel tutulacak. Detaylı görev listesi, tam
 - [ ] [SİSTEM 5] HoneyPot Sistemi
 - [ ] [SİSTEM 6] Kayıt Sistemi
 - [ ] [SİSTEM 7] Ekonomi Sistemi
-- [ ] [SİSTEM 8] Seviye Sistemi
+- [x] [SİSTEM 8] Seviye Sistemi (uygulama ve yerel doğrulama tamamlandı; canlı Discord kabulü açık)
 - [ ] [SİSTEM 9] Partnerlik Sistemi
-- [ ] [SİSTEM 10] Özel Oda Sistemi
+- [x] [SİSTEM 10] Özel Oda Sistemi (TempVoice; yerel doğrulama tamamlandı, canlı Discord kabulü açık)
 - [ ] [SİSTEM 11] Destek Sistemi
 - [x] [SİSTEM 12] Çekiliş Sistemi
 - [ ] [SİSTEM 13] Sunucu Yedekleme Sistemi
@@ -84,9 +84,10 @@ Başlanan temel komutlar:
 - `/unwarn`, prefix `unwarn`
 - `/mod-sicil`, prefix `sicil`
 - `/ceza-bilgi`, prefix `ceza`
-- `/ceza-kategori`, prefix `ceza-kategori`
-- `/ceza-uygula`, prefix `ceza-uygula`
+- `/ceza-kategori`, prefix `ceza-kategori`: Ceza kategorileri ve otomatik katlanan ceza zinciri yönetimi; 11 varsayılan kategori, 3 hazır şablon (`standart`, `katı`, `hafif`), detay kartı, autocomplete ve Components V2 yönetim paneli.
+- `/ceza-uygula`, prefix `ceza-uygula`: Seçmeli kategori ve otomatik katlanan ceza zinciriyle kullanıcıya ceza uygulama; autocomplete kategori seçimi, canlı ihlal önizlemesi ve onaylı infaz akışı.
 - `/neden`
+- `/neden-aramızda-değil`, prefix `nedenaramızdadeğil`: Üyenin sunucudan ayrılma sebebini ve sunucu çıkış kayıtlarını Components V2 paneliyle gösterir.
 - `/sunucular-yasaklandığım` eski liste akışı olarak durur; Neden Sistemi içine taşınmıştır.
 
 Moderasyon kayıt standardı:
@@ -95,6 +96,15 @@ Moderasyon kayıt standardı:
 - `Global ID` Lexnay genelindeki tüm moderasyon işlemleri için tek sayaç olarak artar.
 - Bot sahibi panelinden moderasyon log forumu ayarlanabilir.
 - Global moderasyon logları forum içinde işlem türüne göre ayrı gönderilere düşer.
+
+## HoneyPot (Tuzak Kanal) Güvenlik Sistemi (SİSTEM 5)
+
+- `l!honeypot` veya `/honeypot`: Sunucuya sızan botları ve yetkisiz selfbotları tespit etmek için özel tuzak kanal oluşturur ve denetler.
+- `AI Destekli Uyarı Kartı`: Kanala Components V2 formatında `🤖 HONEYPOT AI - BURAYA MESAJ GÖNDERMEYİN` başlığıyla resmi uyarı kartı sabitlenir. Kart üzerinde `Kicks/Bans: X`, `🤖 AI: Aktif` ve `Toplam: X` canlı sayaç butonları yer alır.
+- `Otomatik Kurulum` (`/honeypot kur` veya panelden `Otomatik Kanal Kur`): `#🍯・honeypot` kanalını açar, `@everyone` yazma iznini verir (otomasyon botlarını tuzağa çeker), uyarı kartını gönderir ve ayarları kaydeder.
+- `İnfaz & Cezalandırma`: Kanala yetkisiz bir hesap yazdığı an mesaj derhal silinir, ayarlı yaptırım uygulanır (`Ban`, `Kick`, `Jail` veya `Timeout`), kullanıcıya DM gönderilir, moderasyon siciline ve global loga yazılır, kart sayacı canlı güncellenir.
+- `Muafiyet`: Bot sahipleri, sunucu sahibi, Yönetici yetkilileri ve panelden ayarlanan muaf roller tuzağa düşmez.
+- `Performans`: Bellek içi kanal ID cache (`honeypotChannelCache`) ile sunucudaki diğer normal kanallara sıfır gecikme/sıfır veritabanı yükü.
 
 ## Koruma Paneli
 
@@ -152,8 +162,8 @@ Moderasyon kayıt standardı:
 ## SİSTEM 19 Neden Sistemi
 
 - `/neden`: Neden sistemi yardım panelini açar ve tüm neden komutlarını listeler.
-- `Neden yasaklandım`: kullanıcının botun görebildiği sunucularda neden yasaklandığını sebepleriyle gösterir; liste veya belirli sunucu ID sorgusu desteklenir.
-- `Neden aramızda değil (yakında)`: bir üyenin sunucudan ayrılma sebebini gösterir; kendi ayrıldı, atıldı, yasaklandı veya bilinmiyor durumlarını ayırır.
+- `Neden yasaklandım`: kullanıcının botun görebildiği sunucularda neden yasaklandığını sebepleriyle gösterir; shardlar arası liste veya belirli sunucu ID sorgusu desteklenir (başkasını sorgulama bot sahibi veya hedef sunucuda yetkili iznine tabidir).
+- `Neden aramızda değil`: `/neden-aramızda-değil` (`nedenaramızdadeğil`) ve `/neden komut:Neden aramızda değil` ile üyenin sunucudan ayrılma sebebini veya sunucunun ayrılma listesini Components V2 paneliyle gösterir; `kendi ayrıldı`, `atıldı`, `yasaklandı` ve `bilinmiyor` durumlarını `member_leave_logs`, `moderation_cases` ve Discord audit loglarıyla eşleştirerek ayırır.
 - `Neden ceza yedim (yakında)`: kullanıcının katıldığı tarihten itibaren timeout dahil yediği cezaları sunucu ID, ceza türü, yetkili, tarih ve sebep bilgileriyle listeler.
 
 ## Çalıştırma
@@ -201,3 +211,123 @@ VOTE_URL=
 ```
 
 Bot kimliği, owner ID listesi, prefix, sharding, presence ve SQLite dosya yolu `src/config.ts` içinden yönetilir.
+
+## Seviye Sistemi
+
+- `/rank [üye]`, prefix `rank`: Components V2 seviye profili, toplam/metin/ses XP, ilerleme ve sunucu sırası.
+- `/top [sayfa]`, prefix `top`: onarlı, üyelik kontrollü sıralama.
+- `/seviye panel`, prefix `seviye panel` / `seviye-ayar`: XP kuralları, seviye eğrisi, ses tavanı, hariç kanal/roller, yönetici rolleri, rol ödülleri ve bildirim kanalı.
+- `/seviye xp-ver`, `xp-al`, `sıfırla`: güncel yetki kontrolü ve tek kullanımlık onayla profil yönetimi.
+- Varsayılan kapalıdır; panelden açılır. Başlangıç: mesaj 15–25 XP/60 saniye, ses 5 XP/dakika ve günlük 120 dakika. Eğri toplam XP = `100 × seviye + 50 × seviye²`.
+- Ses XP için aynı kanalda en az iki uygun insan gerekir; AFK, sağırlaştırılmış ve sunucu tarafından susturulmuş üyeler sayılmaz. Self-mute tek başına engel değildir. Offline süreye XP verilmez; günlük tavan UTC gününde yenilenir.
+- Arayüzler mevcut Discord ikonlarıyla V2 formatındadır. `/rank`, prefix `rank` ve `seviye kart` canvas PNG kartını Components V2 Media Gallery içinde gösterir. Kartta avatar, seviye, sıra, metin/ses XP ve seviye ilerlemesi bulunur; görsel üretilemezse metinli profil gösterilir.
+- Yeni çekilişler gerçek profil seviyesini okur; önceden oluşturulan çekilişler eski sayaç davranışını korur.
+- Sunucudan ayrılan üyelerin XP'si korunur ve sıralamadan çıkarılır. Botun verdiği ödül rolleri izlenir; başarısız rol işlemleri kalıcı kuyruktan tekrar denenir.
+- Uygulama, otomatik test, typecheck ve build tamamlandı. Slash komutlarının deploy edilmesi ve gerçek Discord ortamındaki shard/izin/mobil kabulü ayrıca yapılacak.
+
+- Seviye yönetiminde bildirim kanalı, hariç kanallar/roller ve yönetici rolleri ayrı butonlardan açılır. Her sayfada en fazla dört dropdown, her dropdown’da 15 seçenek (toplam 60) gösterilir; sayfa değiştirmek diğer sayfalardaki seçimleri silmez. Ödül eklemek için seviye numarası girilip rol adıyla seçilir; mevcut ödüller listeden düzenlenir/kaldırılır.
+
+- Rank kartı `@napi-rs/canvas` kullanır; Türkçe fontlar ve lisansları `assets/fonts/` içindedir. Dağıtımda `dist/` yanında `assets/` klasörü de korunmalıdır. Avatar isteği zaman/boyut sınırlarıyla alınır; yenileme eski görsel ekini değiştirir ve sıralamaya geçişte temizler.
+
+- Prefix `seviye` kendi kartınızı, `seviye @üye` veya `seviye ID` hedefin kartını açar. `seviye panel` yönetim içindir. XP kuralları tek değerli ayrı mesaj/ses/zorluk formlarıyla; bildirim metni çok satırlı alanla düzenlenir.
+
+## Sunucu Tagı Ödülü
+
+- `/tag-odul` veya prefix `tag-ödül`: Components V2 panelinden Discord profilinde bu sunucunun Sunucu Tagı'nı taşıyan üyelere verilecek rol ve duyuru mesajı ayrı ayrı açılıp kapatılır.
+- Rol ve kanal seçimi ayrı butonlarla açılır: sayfa başına dört dropdown, dropdown başına 15 seçenek (60/sayfa), yenileme, seçim temizleme ve ana panele dönüş bulunur. Mesaj şablonunda `{user}`, `{tag}` ve `{guild}` kullanılabilir.
+- Üye tagı kaldırdığında yalnızca botun bu özellik kapsamında verdiği rol kaldırılır. Sistem sunucu başına bağımsızdır ve varsayılan kapalıdır.
+- Tag değişimleri `userUpdate`, üye güncelleme/katılım ve cache dışında kalan üyeler için `guildMemberAvailable` üzerinden izlenir. Profil isteği başarısızsa rol değiştirilmez. Açılışta ve 30 saniyelik kontrollerde bilinen üyeler sunucu başına en fazla 20 kişiyle sırayla eşitlenir; geçmiş bildirimler yeniden gönderilmez.
+- Jail rol iadesi tamamlanana kadar tag rolü işlemleri bekler. Rol hataları mesaj özelliğini engellemez. Yerel uygulama tamamlandı; canlı Discord kabulü ve slash deploy açık.
+
+## Menü Rol ve Buton Rol Panelleri
+
+- `/rol-panel` veya prefix `rol-panel`, `menü-rol` / `menu-rol`, `buton-rol`: sunucu sahibi ya da Sunucuyu Yönet + Rolleri Yönet yetkili üyeler yönetir. Her sunucuda en fazla 25 panel, her panelde en fazla 100 rol bulunabilir.
+- Panel oluşturun; başlık/açıklama, sunulan roller, yayın kanalı ve davranışı ayarlayın. İsterseniz seçim sınırı, gerekli/yasaklı roller ve log kanalı ekleyin. **Önizle** ardından **Yayınla/Güncelle** kullanın. Taslak düzenlemesi yayındaki ayarları değiştirmez.
+- Yönetim seçimleri dört dropdown × 15 seçenek, 60/sayfa düzenindedir. Bir menüdeki değişiklik diğer menü/sayfa seçimlerini korur. Üyelere menü görünümünde 60, buton görünümünde 20 rol/sayfa sunulur. **Rollerimi Yönet** kullanıcıya özel sayfalama ve güncel rol durumunu açar; ortak mesaj diğer üyeler için değişmez.
+- **Çoklu / al-kaldır:** buton rolü açıp kapatır; menü yalnız kendi grubunu seçilen rollere göre günceller. **Tek rol:** bütün panelde tek rol tutulur. **Yalnız rol ver / kaldır:** sadece ilgili yönde işlem yapar. Alt sınır butonlarda 0–1, menülerde 0–15; üst sınır 1–100 (tek rolde 1). Alt sınır 0 ise üyeye panel rollerini temizleme kontrolü sunulur.
+- Gerekli rollerden en az biri gerekir; yasaklı rollerden herhangi biri varsa kullanım reddedilir. Jail rol iadesi açık üyeler işlem yapamaz. Yönetim/moderasyon yetkisi taşıyan, entegrasyon ve hiyerarşiye aykırı roller sunulmaz; her rol işlemi sırasında güvenlik yeniden kontrol edilir.
+- **Paneli Durdur** üyelerin erişimini keser. **Sil** onaylıdır; eski etkileşimleri iptal eder, üyelerin mevcut rollerini korur. Kalıcı mesajlar restart sonrası çalışır; geçici yönetim/üye ekranları yeniden açılır.
+- Kısmi API hatası gerçek sonuçlarıyla kaydedilir; kullanıcı Yenile ile güncel rollerini görür. İşlem kayıtları 90 gün tutulur ve isteğe bağlı log kanalına gönderilir. Yerel uygulama tamamlandı; slash deploy ve canlı Discord masaüstü/mobil/izin kabulü açık.
+- Seçim üst sınırı düşürüldüğünde fazla rolü olan üyeler, sınırın üzerindeyken yeni rol almadan rollerini kademeli azaltabilir. İşlem girişinde yayın kanalına erişim ve gerekli roller doğrulanır; tek rol değişimi kendi önkoşul rolünü kaldırıyorsa başlamış geçiş tamamlanabilir.
+- Rol değişimi başarılı olup kişisel ekran yenilenemezse işlem sonucu korunur ve yalnız Yenile kontrolü gösterilir. Yayın sırasında yetki kaybı veya başka işlemden durdurma, panelin yanlışlıkla aktifleşmesini engeller.
+
+## Ceza DM Ayarları
+
+Durum: kaynak ve yerel regresyon denetimi tamamlandı (8 Kasım 2026); 9 ilgili test dosyasında 116 senaryo başarılı. Canlı kabul aşağıda ayrıca belirtilmiştir.
+
+- Ceza onay/sonuç, ceza kategorisi, jail/mute ve sicil/ceza detay panellerindeki **Ceza DM** butonu, mevcut ceza ekranını koruyarak yalnız tıklayanın görebildiği Components V2 ayar panelini açar. Panel sahibine ve güncel Sunucuyu Yönet yetkisine göre erişim denetlenir.
+- `/ceza-dm` veya prefix `ceza-dm` (`cezadm`, `ceza-dm-ayar`): sunucu sahibi ya da Sunucuyu Yönet yetkilisi aç/kapat, şablon düzenleme, önizleme, kendine deneme ve varsayılan şablona dönüş yapabilir. Varsayılan açıktır; ayarlar guild bazlıdır ve SQLite üzerinde tutulur.
+- Mesaj değişkenleri: `{sunucu}`, `{uye}`, `{yetkili}`, `{islem}`, `{sebep}`, `{sure}`, `{durum}`, `{tarih}`, `{ceza_id}`. Şablon 1200 karakterle sınırlıdır; bilinmeyen değişken reddedilir. Bildirimler özel ikonlarla Components V2 olarak gönderilir ve mention bildirimleri kapalıdır.
+- Ban/tempban/kick öncesi mesaj açıkça **işlem öncesi / uygulanacak** diye belirtilir. Warn, timeout, mute, jail ve kaldırma bildirimleri başarılı işlemden sonra gider. Süreli ban/mute/jail kaldırmaları da ortak ayarı kullanır. Kategori cezaları ve HoneyPot hedef bildirimleri çift DM oluşturmaz; HoneyPot'un kendi hedef bildirim ayarı da dikkate alınır.
+- DM hatası cezayı durdurmaz. Hata mevcut Moderasyon log kanalına V2 olay olarak düşer; bu kanal `log-ayar` panelinden açık ve erişilebilir olmalıdır. Kanal yoksa teslimat sonucu DB ve terminalde tutulur. 50007, gizlilik/engelleme/erişim kısıtı olarak açıklanır; diğer API hataları kendi koduyla kaydedilir.
+- İşlem anahtarı çift gönderimi engeller. Restart/ağ yanıtı kaybında sonucu belirsiz kalan teslimatlar otomatik tekrar gönderilmez. 90 günü aşan kayıtlar sınırlı temizlik turlarıyla silinir.
+- Deneme yalnız ayarı kullanan kişiye gönderilir; genel DM kapalıyken de ayarı değiştirmeden denenebilir. Deneme aralığı 15 saniyedir. Yönetici güvenlik uyarıları ve destek bileti DM'leri kendi ayarlarını kullanır.
+- Slash deploy ve canlı Discord (DM erişimi, masaüstü/mobil görünüm, gerçek ceza sırası) kabulü ayrıca yapılacaktır.
+
+## Süreli Rol
+
+`l!sureli-rol @kullanıcı` veya `l!sureli-rol kullanıcı-ID` hedefe bağlı Components V2 panelini açar. Slash karşılığı `/sureli-rol panel kullanici` şeklindedir. Üye dropdown’ı yoktur; dört adet 15 seçenekli rol listesiyle 60 rol/sayfa, süre formu ve sayfalı aktif kayıt listesi bulunur. Hedefsiz `l!sureli-rol` yönetim panelini ve kullanım bilgisini açar. Merkezi özel ikonlar kullanılır.
+
+- `/sureli-rol ver kullanici rol sure [sebep]`: rol verir, süreyi SQLite'ta kalıcı takip eder.
+- `/sureli-rol guncelle kullanici rol sure`: mevcut aktif kaydın süresini şu andan itibaren yeniler.
+- `/sureli-rol sonlandir kullanici rol`: rolü geri alır ve kaydı kapatır.
+- Prefix: `l!sureli-rol ver @üye @rol 2 gün 5 saat`; `guncelle` ve `sonlandir` aynı kullanıcı/rol etiketlerini veya ID kabul eder. Sebep slash komutunda girilebilir.
+
+Süre 1 saniye–365 gündür. Rolleri Yönet ve rol/üye hiyerarşisi güncel verilerle kontrol edilir. Üyede zaten bulunan rol yeni kayıtla sahiplenilmez. Bot açılışta ve 30 saniyede bir süresi dolan/yarım kalan işlemleri kontrol eder; izin veya API hatasında kayıt korunur, hata panelde görünür ve tekrar denenir. Yarım kalan verme/kaldırma işlemleri güncel Discord durumuyla uzlaştırılır. Süre dolumu kesin saniyede değil, sonraki kontrol turunda gerçekleşir; Discord hız sınırları ve erişim sorunları geciktirebilir.
+
+Başka sistemlerin de verdiği bir rol süre bitince kaldırılır; sistemler arasında ortak rol sahipliği yoktur. Sunucudan ayrılan üyeye yeniden katıldığında otomatik rol verilmez. Eski panel, başka yetkilinin değiştirdiği/yeniden oluşturduğu kayda müdahale edemez. Panel oturumu 10 dakikadır.
+
+Slash deploy ve gerçek Discord üzerinde süre dolumu/restart/görünüm kabulü ayrıca bekliyor.
+
+Süreli rol son denetimi: kaynak ve yerel testler tamamlandı; 15 süreli rol testi ve 14 ilgili panel regresyonu başarılı. Canlı Discord kabulü ayrıca açıktır.
+
+## Gelişmiş Yardım
+
+`l!yardım`, `l!yardim`, `l!help` veya `/yardım` gerçek yüklenen komutlardan beslenen Components V2 yardım panelini açar. `l!yardım sureli-rol` ve `/yardım arama:sureli-rol` ile doğrudan komut araması yapılır. Mevcut ana menünün Yardım seçimi de bu paneli açar.
+
+- Kategoriler ve tekil komut sayıları yüklenen katalogdan hesaplanır; alias'lar ayrı komut sayılmaz.
+- Sistem rehberleri kurulum sırasını, başlangıç örneklerini, yetki notlarını ve ilgili komutları gösterir. Yalnız mevcut komutlara bağlı rehberler görünür.
+- Komut detayında prefix/slash kullanımı, alt komutlar, zorunlu/isteğe bağlı alanlar, alias ve yetki notları bulunur. Türkçe karakter ve takma adlarla arama desteklenir.
+- Kategori, komut, arama ve uzun detaylar sayfalanır. Bot bilgileri V2 içinde görüntülenir; istatistikler süreç/shard kapsamıyla etiketlenir.
+- Panel sahibi/mesaj/bağlam/revizyon ve 10 dakika oturum süresi kontrol edilir. Kapatma oturumu iptal eder. Başarısız mesaj güncellemesinde eski panel yeniden denenebilir.
+- Slash ve ana menü geçişi özel panel açar. Bot sahibi komutları yalnız sahibinin özel slash panelinde veya DM yardımında görünür; herkese açık prefix mesajına eklenmez.
+- Destek ve oy bağlantıları geçerli URL ayarlandığında görünür; bot davet bağlantısı mevcut client ID ile oluşturulur. Özel ikonlar merkezi ikon listesinden gelir, mention bildirimleri kapalıdır.
+
+Son denetim tamamlandı (8 Kasım 2026): 16 yardım testi ve 29 ilgili panel regresyonu, typecheck/build/diff kontrolleri başarılı. Arama boşluk ve prefix büyük/küçük harf farkını tolere eder; özel katalog için etkileşimin gerçek ephemeral durumu kontrol edilir; uzun API hata metinleri sınırlandırılır. Slash komutuna yeni arama seçeneğinin yüklenmesi ve gerçek Discord masaüstü/mobil görünüm kabulü ayrıca bekliyor.
+
+## Karşılama ve Ayrılma
+
+`l!karşılama-panel`, `l!karşılama`, ASCII karşılıkları veya `/karsilama` yönetim panelini açar. Sunucuyu Yönet yetkisi gerekir. İlk kurulumda sistem kapalıdır; ayarlar SQLite'ta sunucu bazında korunur.
+
+- Giriş kanal mesajı, ayrılma kanal mesajı ve karşılama DM'si ayrı açılır/kapatılır. Giriş ve ayrılma için ayrı kanal seçilebilir.
+- Kanal seçimi dört dropdown × 15 kanal ve sayfalamayla çalışır; botun mesaj gönderebildiği ve yetkilinin görebildiği metin/duyuru kanalları gösterilir.
+- Görünüm ekranında **Normal Metin** veya **V2 Kart** seçilir; seçim giriş, ayrılma ve DM için ortaktır. Normal Metin yalnız şablonu gönderir (2000 karakter sınırı). V2 Kart varsayılandır; mesaj ve bilgi alanları avatar yanında tek blokta gösterilir, aralarında avatar kaynaklı boşluk oluşmaz.
+- Her tür için ayrı 1200 karakter şablon, kart için avatar/bilgi alanı aç-kapat ve HEX renk ayarı bulunur. Değişkenler: `{uye}`, `{uye_adi}`, `{uye_id}`, `{sunucu}`, `{uye_sayisi}`, `{hesap_tarihi}`, `{katilim_tarihi}`.
+- Botlar varsayılan hariçtir. Mention bildirimi varsayılan kapalıdır; açıldığında yalnız gerçek giriş mesajında hedef üye bildirilir. Everyone/rol mention bildirimleri kapalıdır.
+- Önizleme yalnız yetkiliye görünür. Kanal denemesi seçili gerçek kanala, DM denemesi yalnız ayarı yapan kişiye gider; Deneme başlığı ve 15 saniye kişi/sunucu cooldown vardır. Deneme sistemi açmaz.
+- Panel sahip/sunucu/mesaj/revizyon/10 dakika TTL ile korunur. Eşzamanlı ayarlar CAS ile denetlenir. Sıfırlama açık onay ister; teslimat geçmişini yeniden göndermez.
+- Üye girişinde karantina/AntiNuke kontrollerinden sonra üyelik doğrulanır. Aynı olay çift mesaj üretmez; yeniden katılım yeni oturumdur. Ayrılan/değişen katılım oturumuna ait bekleyen karşılama/DM atlanır. Kısmi ayrılma bilgisi güncel üyeliği bozamaz.
+- Kanal ve DM bağımsız sonuçlandırılır. API reddi gerçek koduyla kaydedilir; gönderim sırasındaki belirsiz ağ sonucu pending olarak tutulur ve otomatik tekrar gönderilmez. Son sorun/belirsiz teslimat panelde görünür. 90 günü aşan kayıtlar sınırlı turlarla temizlenir.
+- Bot kapalıyken kaçan giriş/ayrılmalar topluca yeniden gönderilmez. Eski üye kaydı olsa da sonradan gelen gerçek yeni oturum ayrılması işlenir.
+
+Son kaynak ve yerel denetim tamamlandı (8 Kasım 2026): 27 karşılama testi ve 131 ilgili regresyon, typecheck/build/diff kontrolü başarılı. Bekleyen ayrılma mesajı sırasında üye yeniden katılırsa eski ayrılma bildirimi de atlanır. Gerçek Discord giriş/ayrılma/DM ve masaüstü/mobil kabulü ile slash deploy ayrıca bekliyor.
+
+## AFK Sistemi (Klavyeden Uzakta)
+
+`/afk [sebep]` ve `l!afk [sebep]` hibrit komutları ile çalışır. Kullanıcı klavyeden uzakta olduğunu belirterek AFK moduna geçer.
+
+- **Kapsam:** Global AFK yapısı; kullanıcı bir sunucuda AFK olduğunda botun bulunduğu tüm sunucularda AFK olarak işaretlenir.
+- **İsim Yönetimi:** Botun yetkisi ve rol hiyerarşisi uygunsa kullanıcının takma adının başına `[AFK]` eklenir (`[AFK] Kullanıcı`, 32 karakter sınırına uygun kırpılır). Sunucu sahibi veya botun üstündeki rollerde yetki yetmezse AFK kaydı yine de başarıyla oluşturulur.
+- **Components V2 Arayüzü:** AFK'ya giriş, AFK'dan dönüş ve etiketleme bilgilendirmeleri Components V2 mimarisi (`container`, `section`, `thumbnail`, `textDisplay`) ve Discord özel emojileri ile hazırlanır.
+- **AFK'dan Çıkış ve Koruma:**
+  - Kullanıcı herhangi bir sunucuda yeni bir mesaj gönderdiğinde AFK modundan otomatik çıkarılır ve hoş geldin kartı gönderilir.
+  - Varsa takma adı orijinal adına geri döndürülür.
+  - Yanlışlıkla anında yazılan mesajların AFK'yı bozmaması için 5 saniyelik minimum koruma süresi (`AFK_GRACE_PERIOD_MS`) bulunur.
+  - Komutun kendisi (`l!afk`) AFK'dan çıkış mesajı olarak sayılmaz.
+  - Hoş geldin kartı sohbet akışını tıkamaması için 8 saniye sonra otomatik silinir.
+- **Etiketlenme (Mention) Bildirimi:**
+  - Bir mesajda AFK olan kullanıcı etiketlendiğinde bot kullanıcının AFK olduğunu, sebebini ve ne kadar süredir AFK olduğunu belirten Components V2 kartı gönderir.
+  - Sohbet kirliliğini önlemek adına bildirim kartı 8 saniye sonra otomatik silinir.
+  - Aynı kullanıcının aynı kanalda peş peşe etiketlenmesi durumunda 10 saniyelik kanal+kullanıcı cooldown koruması uygulanır.
+- **Kalıcılık & Performans:** Veriler SQLite `afk_users` tablosunda saklanır, bot başlangıcında bellek içi önbelleğe (`afkCache`) yüklenir. Mesaj kontrolleri önbellekten sıfır gecikmeyle yürütülür.
+

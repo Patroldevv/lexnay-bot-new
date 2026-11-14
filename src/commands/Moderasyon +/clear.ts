@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
 import {
   EmbedBuilder,
   MessageFlags,
@@ -10,13 +8,12 @@ import {
   type Message
 } from "discord.js";
 import type { LexnayCommand } from "../../types/command.js";
-import { db } from "../../database/index.js";
-import { moderationCaseLogs, moderationCases } from "../../database/schema/index.js";
 import { prefixUsage } from "../../utils/commandUsage.js";
 import { cleanUserId } from "../../utils/moderationActions.js";
 import { sendOwnerModerationLog } from "../../utils/ownerPanel.js";
 import { emojiler, emojiMention } from "../../emojiler.js";
 import type { LexnayClient } from "../../client/LexnayClient.js";
+import { createModerationCaseAtomic } from "../../utils/moderationCaseStore.js";
 
 const maxBulkDeleteLimit = 100;
 const bulkDeleteAgeLimitMs = 14 * 24 * 60 * 60 * 1_000;
@@ -259,24 +256,11 @@ async function createClearCase(
   caseSaved: boolean;
 }> {
   try {
-    const [lastCase] = await db
-      .select({ value: sql<number>`coalesce(max(${moderationCases.caseNumber}), 0)` })
-      .from(moderationCases)
-      .where(eq(moderationCases.guildId, guildId));
-    const [lastGlobalCase] = await db
-      .select({ value: sql<number>`coalesce(max(${moderationCases.globalCaseNumber}), 0)` })
-      .from(moderationCases);
-    const caseNumber = Number(lastCase?.value ?? 0) + 1;
-    const globalCaseNumber = Number(lastGlobalCase?.value ?? 0) + 1;
-    const caseId = randomUUID();
     const now = new Date();
     const reason = buildClearReason(input, stats);
 
-    await db.insert(moderationCases).values({
-      id: caseId,
+    const created = createModerationCaseAtomic({
       guildId,
-      caseNumber,
-      globalCaseNumber,
       type: "clear",
       targetId: channelId,
       moderatorId: actorId,
@@ -284,9 +268,6 @@ async function createClearCase(
       durationMs: null,
       status: "completed",
       createdAt: now,
-      expiresAt: null,
-      revokedAt: null,
-      revokedBy: null,
       metadata: {
         channelId,
         amount: input.amount,
@@ -295,26 +276,28 @@ async function createClearCase(
         onlyLinks: input.onlyLinks,
         content: input.content,
         ...stats
-      }
-    });
-
-    await db.insert(moderationCaseLogs).values({
-      id: randomUUID(),
-      caseId,
-      guildId,
-      action: "clear",
-      actorId,
-      data: {
-        caseNumber,
-        globalCaseNumber,
-        channelId,
-        ...input,
-        ...stats
       },
-      createdAt: now
+      buildLogs: ({ caseNumber, globalCaseNumber }) => [{
+        action: "clear",
+        actorId,
+        data: {
+          caseNumber,
+          globalCaseNumber,
+          channelId,
+          ...input,
+          ...stats
+        },
+        createdAt: now
+      }]
     });
 
-    return { caseId, caseNumber, globalCaseNumber, createdAt: now, caseSaved: true };
+    return {
+      caseId: created.caseId,
+      caseNumber: created.caseNumber,
+      globalCaseNumber: created.globalCaseNumber,
+      createdAt: created.createdAt,
+      caseSaved: true
+    };
   } catch {
     return { caseId: null, caseNumber: null, globalCaseNumber: null, createdAt: null, caseSaved: false };
   }

@@ -1,3 +1,4 @@
+import { moderationDmEntryRow } from "./moderationDmEntry.js";
 import { randomUUID } from "node:crypto";
 import { ButtonStyle, ChannelType, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder, PermissionFlagsBits as P, escapeMarkdown,
   type ButtonInteraction, type ChannelSelectMenuInteraction, type ChatInputCommandInteraction, type Message, type ModalSubmitInteraction,
@@ -352,7 +353,7 @@ export async function buildJailPanel(guild: NonNullable<JailSource["guild"]>, ac
     body = [textDisplay(`## ${emojiMention(e.list)} Jail Kullanımı\n${jailUsage()}`)];
     controls = [footerRow(s)];
   }
-  return v2Payload(actor, guild.name, accent, [...body, separator(), ...controls]);
+  return v2Payload(actor, guild.name, accent, [...body, separator(), ...controls, moderationDmEntryRow(actor.id)]);
 }
 
 export async function handleJailComponent(interaction: JailInteraction): Promise<void> {

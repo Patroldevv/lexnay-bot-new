@@ -12,6 +12,8 @@ import { moderationCases } from "../database/schema/index.js";
 import type { LexnayClient } from "../client/LexnayClient.js";
 import { componentsV2Flags, container, infoPanel, section, textDisplay, thumbnail } from "./componentsV2.js";
 import { emojiler, emojiMention } from "../emojiler.js";
+import { isOwner } from "./ownerOnly.js";
+import { getModerationManagerRoleIds } from "./moderationActions.js";
 
 const customIdPrefix = "lexnay-banned-guilds";
 const pageSize = 2;
@@ -43,8 +45,24 @@ type TrackedBanContext = {
 
 type ManualBanAudit = {
   reason: string | null;
-  bannedAt: Date;
+  bannedAtMs: number;
   moderatorId: string | null;
+};
+
+type RawShardBanProbe = {
+  guildId: string;
+  guildName: string;
+  guildIconUrl: string;
+  banReason: string | null;
+  manualAudit: ManualBanAudit | null;
+};
+
+type SingleGuildShardProbe = {
+  found: boolean;
+  authorized: boolean;
+  banned: boolean;
+  guildName: string | null;
+  record: RawShardBanProbe | null;
 };
 
 export function isBannedGuildsComponent(customId: string): boolean {
@@ -67,6 +85,17 @@ export async function handleBannedGuildsComponent(
       components: infoPanel("Panel Sana Ait Değil", [
         "Bu paneli sadece komutu kullanan kişi yönetebilir.",
         "Kendi yasaklı sunucu panelini açmak için `/neden yasaklandım` komutunu kullan."
+      ]) as never,
+      flags: MessageFlags.Ephemeral | componentsV2Flags
+    });
+    return;
+  }
+
+  if (targetId !== ownerId && !isOwner(interaction.user.id)) {
+    await interaction.reply({
+      components: infoPanel("Yetki Gerekli", [
+        "Başka bir kullanıcının yasaklı olduğu tüm sunucuları yalnızca bot sahipleri listeleyebilir.",
+        "Tek bir sunucudaki yasak sebebini sorgulamak için o sunucuda yetkili olman ve sunucu ID belirtmen gerekir."
       ]) as never,
       flags: MessageFlags.Ephemeral | componentsV2Flags
     });
@@ -103,13 +132,21 @@ export async function buildBannedGuildsPanel(
   requestedPage = 0,
   viewerId = userId
 ): Promise<Record<string, unknown>[]> {
+  if (userId !== viewerId && !isOwner(viewerId)) {
+    return infoPanel("Yetki Gerekli", [
+      "Başka bir kullanıcının yasaklı olduğu tüm sunucuları yalnızca bot sahipleri sorgulayabilir.",
+      "Kendi yasak listeni görmek için kullanıcı ID alanını boş bırakabilir veya yetkili olduğun bir sunucunun ID değerini verebilirsin."
+    ]);
+  }
+
   const records = await collectBannedGuilds(client, userId);
   const totalPages = Math.max(1, Math.ceil(records.length / pageSize));
   const page = clamp(requestedPage, 0, totalPages - 1);
   const pageRecords = records.slice(page * pageSize, page * pageSize + pageSize);
 
+  const heading = userId === viewerId ? "Yasaklı Olduğun Sunucular" : "Yasaklı Olduğu Sunucular";
   const components: Record<string, unknown>[] = [
-    textDisplay(`## ${emojis.banned} Yasaklı Olduğun Sunucular`),
+    textDisplay(`## ${emojis.banned} ${heading}`),
     textDisplay([
       `● ${emojis.user} Sorgulanan Kullanıcı: <@${userId}>`,
       `● ${emojis.user} Panel Sahibi: <@${viewerId}>`,
@@ -156,34 +193,41 @@ export async function buildBannedGuildReasonPanel(
   guildId: string,
   viewerId = userId
 ): Promise<Record<string, unknown>[]> {
-  const guild = client.guilds.cache.get(guildId) ?? await client.guilds.fetch(guildId).catch(() => null);
-  if (!guild) {
+  const trackedBanContext = await fetchTrackedBanContext(userId);
+  const needsAuthCheck = userId !== viewerId && !isOwner(viewerId);
+  const managerRoleIds = needsAuthCheck ? await getModerationManagerRoleIds(guildId) : [];
+  const probe = await probeSingleGuildBan(client, {
+    guildId,
+    targetId: userId,
+    viewerId,
+    needsAuthCheck,
+    managerRoleIds,
+    hasTrackedActiveBan: trackedBanContext.activeBans.has(guildId),
+    latestKnownActionMs: trackedBanContext.latestActionDates.get(guildId)?.getTime() ?? null
+  });
+
+  if (!probe.found) {
     return infoPanel("Sunucu Bulunamadı", [
       `Lexnay \`${guildId}\` ID'li sunucuda bulunmuyor.`,
       "Sunucu ID doğruysa bot bu sunucuya ekli olmayabilir."
     ]);
   }
 
-  const ban = await fetchGuildBan(guild, userId);
-  if (!ban) {
+  if (!probe.authorized) {
+    return infoPanel("Yetki Gerekli", [
+      `**${escapeMarkdown(probe.guildName ?? guildId)}** sunucusunda başka bir kullanıcının yasak detayını görmek için yetkin yok.`,
+      "Sunucu sahibi, Yönetici, Sunucuyu Yönet, Üyeleri Yasakla iznine veya moderatör rolüne sahip olmalısın."
+    ]);
+  }
+
+  if (!probe.banned || !probe.record) {
     return infoPanel("Yasak Kaydı Yok", [
-      `<@${userId}> kullanıcısı **${guild.name}** sunucusunda yasaklı görünmüyor.`,
+      `<@${userId}> kullanıcısı **${escapeMarkdown(probe.guildName ?? guildId)}** sunucusunda yasaklı görünmüyor.`,
       "Botun yasak listesini okuma yetkisi yoksa bu kontrol yapılamayabilir."
     ]);
   }
 
-  const trackedBanContext = await fetchTrackedBanContext(userId);
-  const caseRow = trackedBanContext.activeBans.get(guild.id);
-  const manualAudit = caseRow ? null : await fetchManualBanAudit(guild, userId, trackedBanContext.latestActionDates.get(guild.id));
-  const record: BannedGuildRecord = {
-    guildId: guild.id,
-    guildName: guild.name,
-    guildIconUrl: guild.iconURL({ size: 256 }) ?? client.user?.displayAvatarURL({ size: 256 }) ?? "https://cdn.discordapp.com/embed/avatars/0.png",
-    reason: normalizePanelText(caseRow?.reason ?? manualAudit?.reason ?? ban.reason ?? "Sebep belirtilmedi", 500),
-    bannedAt: caseRow?.createdAt ?? manualAudit?.bannedAt ?? null,
-    moderatorId: caseRow?.moderatorId ?? manualAudit?.moderatorId ?? null,
-    caseNumber: caseRow?.caseNumber ?? null
-  };
+  const record = mergeBanRecord(probe.record, trackedBanContext, 500);
 
   return [
     container(
@@ -200,33 +244,283 @@ export async function buildBannedGuildReasonPanel(
   ];
 }
 
-async function collectBannedGuilds(client: LexnayClient, userId: string): Promise<BannedGuildRecord[]> {
-  const trackedBanContext = await fetchTrackedBanContext(userId);
-  const records = await Promise.all(
-    client.guilds.cache.map(async (guild) => {
-      const ban = await fetchGuildBan(guild, userId);
+function mergeBanRecord(
+  probe: RawShardBanProbe,
+  trackedBanContext: TrackedBanContext,
+  maxReasonLength: number
+): BannedGuildRecord {
+  const caseRow = trackedBanContext.activeBans.get(probe.guildId);
+  const bannedAtMs = caseRow?.createdAt.getTime() ?? probe.manualAudit?.bannedAtMs ?? null;
 
-      if (!ban) {
-        return null;
+  return {
+    guildId: probe.guildId,
+    guildName: probe.guildName,
+    guildIconUrl: probe.guildIconUrl,
+    reason: normalizePanelText(
+      caseRow?.reason ?? probe.manualAudit?.reason ?? probe.banReason ?? "Sebep belirtilmedi",
+      maxReasonLength
+    ),
+    bannedAt: bannedAtMs !== null ? new Date(bannedAtMs) : null,
+    moderatorId: caseRow?.moderatorId ?? probe.manualAudit?.moderatorId ?? null,
+    caseNumber: caseRow?.caseNumber ?? null
+  };
+}
+
+async function probeSingleGuildBan(
+  client: LexnayClient,
+  input: {
+    guildId: string;
+    targetId: string;
+    viewerId: string;
+    needsAuthCheck: boolean;
+    managerRoleIds: string[];
+    hasTrackedActiveBan: boolean;
+    latestKnownActionMs: number | null;
+  }
+): Promise<SingleGuildShardProbe> {
+  if (!client.shard) {
+    const guild = client.guilds.cache.get(input.guildId) ?? await client.guilds.fetch(input.guildId).catch(() => null);
+    if (!guild) {
+      return { found: false, authorized: false, banned: false, guildName: null, record: null };
+    }
+
+    if (input.needsAuthCheck) {
+      const authorized = await hasGuildBanInspectPermission(guild, input.viewerId, input.managerRoleIds);
+      if (!authorized) {
+        return { found: true, authorized: false, banned: false, guildName: guild.name, record: null };
       }
+    }
 
-      const caseRow = trackedBanContext.activeBans.get(guild.id);
-      const manualAudit = caseRow ? null : await fetchManualBanAudit(guild, userId, trackedBanContext.latestActionDates.get(guild.id));
+    const ban = await fetchGuildBan(guild, input.targetId);
+    if (!ban) {
+      return { found: true, authorized: true, banned: false, guildName: guild.name, record: null };
+    }
 
-      return {
+    const manualAudit = input.hasTrackedActiveBan
+      ? null
+      : await fetchManualBanAudit(
+        guild,
+        input.targetId,
+        input.latestKnownActionMs !== null ? new Date(input.latestKnownActionMs) : undefined
+      );
+
+    return {
+      found: true,
+      authorized: true,
+      banned: true,
+      guildName: guild.name,
+      record: {
         guildId: guild.id,
         guildName: guild.name,
         guildIconUrl: guild.iconURL({ size: 256 }) ?? client.user?.displayAvatarURL({ size: 256 }) ?? "https://cdn.discordapp.com/embed/avatars/0.png",
-        reason: normalizePanelText(caseRow?.reason ?? manualAudit?.reason ?? ban.reason ?? "Sebep belirtilmedi", 180),
-        bannedAt: caseRow?.createdAt ?? manualAudit?.bannedAt ?? null,
-        moderatorId: caseRow?.moderatorId ?? manualAudit?.moderatorId ?? null,
-        caseNumber: caseRow?.caseNumber ?? null
-      } satisfies BannedGuildRecord;
-    })
-  );
+        banReason: ban.reason ?? null,
+        manualAudit
+      }
+    };
+  }
 
-  return records
-    .filter((record): record is BannedGuildRecord => record !== null)
+  const results = (await client.shard.broadcastEval(
+    async (shardClient, context) => {
+      const guild = shardClient.guilds.cache.get(context.guildId);
+      if (!guild) {
+        return null;
+      }
+
+      if (context.needsAuthCheck) {
+        let authorized = guild.ownerId === context.viewerId;
+        if (!authorized) {
+          const member = guild.members.cache.get(context.viewerId) ?? await guild.members.fetch(context.viewerId).catch(() => null);
+          if (member) {
+            authorized =
+              member.permissions.has("Administrator") ||
+              member.permissions.has("ManageGuild") ||
+              member.permissions.has("BanMembers") ||
+              context.managerRoleIds.some((roleId: string) => member.roles.cache.has(roleId));
+          }
+        }
+
+        if (!authorized) {
+          return { found: true, authorized: false, banned: false, guildName: guild.name, record: null };
+        }
+      }
+
+      const ban = await guild.bans.fetch(context.targetId).catch(() => null);
+      if (!ban) {
+        return { found: true, authorized: true, banned: false, guildName: guild.name, record: null };
+      }
+
+      let manualAudit = null;
+      if (!context.hasTrackedActiveBan && guild.members.me?.permissions.has("ViewAuditLog")) {
+        const auditLogs = await guild.fetchAuditLogs({
+          type: context.banAuditEvent,
+          limit: 50
+        }).catch(() => null);
+        const entry = auditLogs?.entries.find((auditEntry) => {
+          const targetId = typeof auditEntry.target === "object" && auditEntry.target !== null && "id" in auditEntry.target
+            ? String(auditEntry.target.id)
+            : null;
+          if (targetId !== context.targetId) return false;
+          if (context.latestKnownActionMs === null) return true;
+          return auditEntry.createdAt.getTime() >= context.latestKnownActionMs - 2_000;
+        });
+
+        if (entry) {
+          manualAudit = {
+            reason: entry.reason ?? null,
+            bannedAtMs: entry.createdAt.getTime(),
+            moderatorId: entry.executorId ?? null
+          };
+        }
+      }
+
+      return {
+        found: true,
+        authorized: true,
+        banned: true,
+        guildName: guild.name,
+        record: {
+          guildId: guild.id,
+          guildName: guild.name,
+          guildIconUrl: guild.iconURL({ size: 256 }) ?? shardClient.user?.displayAvatarURL({ size: 256 }) ?? "https://cdn.discordapp.com/embed/avatars/0.png",
+          banReason: ban.reason ?? null,
+          manualAudit
+        }
+      };
+    },
+    {
+      context: {
+        ...input,
+        banAuditEvent: AuditLogEvent.MemberBanAdd
+      }
+    }
+  )) as Array<SingleGuildShardProbe | null>;
+
+  return results.find((item): item is SingleGuildShardProbe => item !== null) ?? {
+    found: false,
+    authorized: false,
+    banned: false,
+    guildName: null,
+    record: null
+  };
+}
+
+async function hasGuildBanInspectPermission(
+  guild: Guild,
+  viewerId: string,
+  managerRoleIds: string[]
+): Promise<boolean> {
+  if (guild.ownerId === viewerId) {
+    return true;
+  }
+
+  const member = guild.members.cache.get(viewerId) ?? await guild.members.fetch(viewerId).catch(() => null);
+  if (!member) {
+    return false;
+  }
+
+  return (
+    member.permissions.has(PermissionFlagsBits.Administrator) ||
+    member.permissions.has(PermissionFlagsBits.ManageGuild) ||
+    member.permissions.has(PermissionFlagsBits.BanMembers) ||
+    managerRoleIds.some((roleId) => member.roles.cache.has(roleId))
+  );
+}
+
+async function collectBannedGuilds(client: LexnayClient, userId: string): Promise<BannedGuildRecord[]> {
+  const trackedBanContext = await fetchTrackedBanContext(userId);
+  let probes: RawShardBanProbe[];
+
+  if (!client.shard) {
+    const localProbes = await Promise.all(
+      client.guilds.cache.map(async (guild) => {
+        const ban = await fetchGuildBan(guild, userId);
+        if (!ban) {
+          return null;
+        }
+
+        const hasTracked = trackedBanContext.activeBans.has(guild.id);
+        const manualAudit = hasTracked
+          ? null
+          : await fetchManualBanAudit(guild, userId, trackedBanContext.latestActionDates.get(guild.id));
+
+        return {
+          guildId: guild.id,
+          guildName: guild.name,
+          guildIconUrl: guild.iconURL({ size: 256 }) ?? client.user?.displayAvatarURL({ size: 256 }) ?? "https://cdn.discordapp.com/embed/avatars/0.png",
+          banReason: ban.reason ?? null,
+          manualAudit
+        } satisfies RawShardBanProbe;
+      })
+    );
+    probes = localProbes.filter((probe): probe is RawShardBanProbe => probe !== null);
+  } else {
+    const trackedGuildIds = [...trackedBanContext.activeBans.keys()];
+    const latestActionMsByGuild = Object.fromEntries(
+      [...trackedBanContext.latestActionDates.entries()].map(([guildId, date]) => [guildId, date.getTime()])
+    );
+
+    const shardBatches = (await client.shard.broadcastEval(
+      async (shardClient, context) => {
+        const trackedSet = new Set<string>(context.trackedGuildIds);
+        const matches = await Promise.all(
+          shardClient.guilds.cache.map(async (guild) => {
+            const ban = await guild.bans.fetch(context.userId).catch(() => null);
+            if (!ban) {
+              return null;
+            }
+
+            let manualAudit = null;
+            if (!trackedSet.has(guild.id) && guild.members.me?.permissions.has("ViewAuditLog")) {
+              const latestActionMs = context.latestActionMsByGuild[guild.id];
+              const auditLogs = await guild.fetchAuditLogs({
+                type: context.banAuditEvent,
+                limit: 50
+              }).catch(() => null);
+              const entry = auditLogs?.entries.find((auditEntry) => {
+                const targetId = typeof auditEntry.target === "object" && auditEntry.target !== null && "id" in auditEntry.target
+                  ? String(auditEntry.target.id)
+                  : null;
+                if (targetId !== context.userId) return false;
+                if (typeof latestActionMs !== "number") return true;
+                return auditEntry.createdAt.getTime() >= latestActionMs - 2_000;
+              });
+
+              if (entry) {
+                manualAudit = {
+                  reason: entry.reason ?? null,
+                  bannedAtMs: entry.createdAt.getTime(),
+                  moderatorId: entry.executorId ?? null
+                };
+              }
+            }
+
+            return {
+              guildId: guild.id,
+              guildName: guild.name,
+              guildIconUrl: guild.iconURL({ size: 256 }) ?? shardClient.user?.displayAvatarURL({ size: 256 }) ?? "https://cdn.discordapp.com/embed/avatars/0.png",
+              banReason: ban.reason ?? null,
+              manualAudit
+            };
+          })
+        );
+
+        return matches.filter((item) => item !== null);
+      },
+      {
+        context: {
+          userId,
+          trackedGuildIds,
+          latestActionMsByGuild,
+          banAuditEvent: AuditLogEvent.MemberBanAdd
+        }
+      }
+    )) as RawShardBanProbe[][];
+
+    probes = shardBatches.flat();
+  }
+
+  return probes
+    .map((probe) => mergeBanRecord(probe, trackedBanContext, 180))
     .sort((left, right) => {
       const rightTime = right.bannedAt?.getTime() ?? 0;
       const leftTime = left.bannedAt?.getTime() ?? 0;
@@ -313,9 +607,9 @@ async function fetchManualBanAudit(guild: Guild, userId: string, latestKnownActi
     }
 
     return {
-      reason: entry.reason,
-      bannedAt: entry.createdAt,
-      moderatorId: entry.executorId
+      reason: entry.reason ?? null,
+      bannedAtMs: entry.createdAt.getTime(),
+      moderatorId: entry.executorId ?? null
     };
   } catch {
     return null;

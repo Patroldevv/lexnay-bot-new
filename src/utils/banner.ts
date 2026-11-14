@@ -1,3 +1,4 @@
+import { inviteUrl as buildInviteUrl } from "./invite.js";
 import { version as djsVersion, type ShardingManager } from "discord.js";
 import type { LexnayClient } from "../client/LexnayClient.js";
 import { config } from "../config.js";
@@ -66,7 +67,7 @@ export function printStartupBanner(client: LexnayClient, dbConnected: boolean): 
 
   const botName = client.user?.username ?? config.botName;
   const botId = client.user?.id ?? config.clientId;
-  const inviteUrl = `https://discord.com/oauth2/authorize?client_id=${config.clientId}&permissions=8&scope=bot%20applications.commands`;
+  const inviteUrl = buildInviteUrl();
 
   // 1. ASCII Banner
   console.log(asciiLogo);
@@ -215,7 +216,7 @@ export async function printMasterShardBanner(
     : `${c.brightRed}${c.bold}❌ Bağlantı Yok${c.reset}`;
 
   const botId = config.clientId;
-  const inviteUrl = `https://discord.com/oauth2/authorize?client_id=${config.clientId}&permissions=8&scope=bot%20applications.commands`;
+  const inviteUrl = buildInviteUrl();
 
   // 1. ASCII Banner
   console.log(asciiLogo);

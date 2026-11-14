@@ -1191,3 +1191,15 @@ test("forged quarantine toggle cannot change the global jail toggle from the mai
   const settings = await api.getJailSettings(f.guild.id);
   assert.equal(settings.enabled, true); assert.equal(settings.quarantineEnabled, false);
 });
+
+test('jail DM is sent once, category-style suppression prevents duplicates, and global off suppresses release', async () => {
+ const { saveModerationDmSettings } = await import('../src/utils/moderationDmService.ts');
+ const f = fixture(), dms = []; f.target.user.send = async p => dms.push(p);
+ await setup(f); await jail(f);
+ assert.equal(dms.length, 1);
+ await api.reconcileJailMember(f.target); assert.equal(dms.length, 1);
+ await api.releaseJail(f.guild, f.staff.id, f.target.id); assert.equal(dms.length, 2);
+ await jail(f, { notifyDm: false }); assert.equal(dms.length, 2);
+ await saveModerationDmSettings(f.guild.id, { enabled: false });
+ await api.releaseJail(f.guild, f.staff.id, f.target.id); assert.equal(dms.length, 2);
+});
