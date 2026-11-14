@@ -144,7 +144,7 @@ test("parseLadderString parses ladder steps and duration tokens accurately", () 
   assert.match(summary, /5\. Kalıcı Yasaklama/);
 });
 
-test("getPunishmentCategories, savePunishmentCategories, loadDefaultCategories and isCategoryRequired persist correctly", async () => {
+test("getPunishmentCategories, savePunishmentCategories, loadDefaultCategories, presets and isCategoryRequired persist correctly", async () => {
   const { guild } = fixture();
 
   let categories = await catModule.getPunishmentCategories(guild.id);
@@ -154,15 +154,33 @@ test("getPunishmentCategories, savePunishmentCategories, loadDefaultCategories a
   assert.equal(isReq, false);
 
   const defaults = await catModule.loadDefaultCategories(guild.id);
-  assert.equal(defaults.length, 5);
-  assert.equal(defaults[0]?.id, "reklam");
-  assert.equal(defaults[1]?.id, "kufur");
-  assert.equal(defaults[2]?.id, "spam");
-  assert.equal(defaults[3]?.id, "troll");
-  assert.equal(defaults[4]?.id, "dini-milli");
+  assert.equal(defaults.length, 11);
+
+  const spamCategory = defaults.find((c) => c.id === "spam");
+  assert.ok(spamCategory);
+  assert.equal(spamCategory.ladder[0]?.action, "warn");
+  assert.equal(spamCategory.ladder[1]?.action, "timeout");
+  assert.equal(spamCategory.ladder[1]?.durationMs, 10 * 60 * 1000); // 10 dakika spam timeout
 
   categories = await catModule.getPunishmentCategories(guild.id);
-  assert.equal(categories.length, 5);
+  assert.equal(categories.length, 11);
+
+  const katiCats = await catModule.loadPresetCategories(guild.id, "kati");
+  assert.ok(katiCats.length >= 7);
+  const katiSpam = katiCats.find((c) => c.id === "spam");
+  assert.equal(katiSpam?.ladder[0]?.action, "timeout");
+  assert.equal(katiSpam?.ladder[0]?.durationMs, 10 * 60 * 1000);
+
+  const hafifCats = await catModule.loadPresetCategories(guild.id, "hafif");
+  assert.ok(hafifCats.length >= 5);
+
+  await catModule.clearPunishmentCategories(guild.id);
+  categories = await catModule.getPunishmentCategories(guild.id);
+  assert.equal(categories.length, 0);
+
+  await catModule.resetPunishmentCategories(guild.id);
+  categories = await catModule.getPunishmentCategories(guild.id);
+  assert.equal(categories.length, 11);
 
   await catModule.setCategoryRequired(guild.id, true);
   isReq = await catModule.isCategoryRequired(guild.id);
@@ -299,6 +317,7 @@ test("handleCategoryComponent routes select and execute confirmation", async () 
     user: moderator.user,
     guild,
     update: async (payload) => { completedPayload = payload; },
+    editReply: async (payload) => { completedPayload = payload; },
     deferUpdate: async () => {},
     reply: async () => {}
   };
@@ -318,4 +337,68 @@ test("handleCategoryComponent routes select and execute confirmation", async () 
   assert.ok(savedCase);
   assert.equal(savedCase.metadata.categoryId, "reklam");
   assert.equal(savedCase.metadata.infractionCount, 1);
+});
+
+test("buildCategoryDetailPayload generates components V2 layout and handleCategoryComponent handles detail toggling", async () => {
+  const { guild, moderator } = fixture();
+  await catModule.loadDefaultCategories(guild.id);
+  const categories = await catModule.getPunishmentCategories(guild.id);
+  const category = categories[0];
+  assert.ok(category);
+
+  const sessionId = "sess-manage-1";
+  const session = {
+    id: sessionId,
+    guildId: guild.id,
+    actorId: moderator.id,
+    expires: Date.now() + 60000,
+    busy: false,
+    type: "manage",
+    page: 0
+  };
+  catModule.registerCategorySession(session);
+
+  const detailPayload = catModule.buildCategoryDetailPayload(guild, moderator.user, category, sessionId);
+  assert.ok(detailPayload);
+  assert.equal(detailPayload.components[0].type, 17);
+  assert.match(JSON.stringify(detailPayload), /Kategori Detayı/);
+
+  // Test toggling category enabled via button
+  let toggledPayload = null;
+  const toggleInteraction = {
+    customId: `lexnay-cat:${sessionId}:toggle-cat:${category.id}`,
+    isButton: () => true,
+    isStringSelectMenu: () => false,
+    user: moderator.user,
+    guild,
+    update: async (payload) => { toggledPayload = payload; },
+    deferUpdate: async () => {},
+    reply: async () => {}
+  };
+
+  await catModule.handleCategoryComponent(toggleInteraction, guild.client);
+  assert.ok(toggledPayload);
+
+  let updatedCategories = await catModule.getPunishmentCategories(guild.id);
+  const toggledCat = updatedCategories.find((c) => c.id === category.id);
+  assert.equal(toggledCat.enabled, false);
+
+  // Test deleting category via button
+  let deletedPayload = null;
+  const deleteInteraction = {
+    customId: `lexnay-cat:${sessionId}:delete-cat:${category.id}`,
+    isButton: () => true,
+    isStringSelectMenu: () => false,
+    user: moderator.user,
+    guild,
+    update: async (payload) => { deletedPayload = payload; },
+    deferUpdate: async () => {},
+    reply: async () => {}
+  };
+
+  await catModule.handleCategoryComponent(deleteInteraction, guild.client);
+  assert.ok(deletedPayload);
+
+  updatedCategories = await catModule.getPunishmentCategories(guild.id);
+  assert.equal(updatedCategories.some((c) => c.id === category.id), false);
 });

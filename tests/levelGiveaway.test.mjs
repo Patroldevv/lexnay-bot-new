@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { test, after } from 'node:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const directory=mkdtempSync(join(tmpdir(),'lexnay-level-giveaway-'));
+process.env.SQLITE_PATH=join(directory,'test.sqlite');
+const { validateGiveawayRequirements }=await import('../src/utils/giveawayConditions.ts');
+const { adjustLevelXp }=await import('../src/utils/levelService.ts');
+const { closeDatabase }=await import('../src/database/index.ts');
+after(async()=>{await closeDatabase();rmSync(directory,{recursive:true,force:true});});
+test('new giveaways read live profile while old giveaways retain their original counters',async()=>{
+ const member={id:'user',guild:{id:'guild'}};
+ const giveaway={id:'giveaway',guildId:'guild',requirements:{level:2},metadata:{levelSource:'profile'}};
+ await adjustLevelXp('guild','user',400,'admin','test');
+ assert.equal((await validateGiveawayRequirements({},giveaway,member)).passed,true);
+ assert.equal((await validateGiveawayRequirements({},{...giveaway,metadata:{}},member)).passed,false);
+ await adjustLevelXp('guild','user',-400,'admin','test');
+ assert.equal((await validateGiveawayRequirements({},giveaway,member)).passed,false);
+});

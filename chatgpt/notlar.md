@@ -236,12 +236,117 @@
   - `Sicili Görüntüle` butonu ile tek tıkla hedefin tüm sicil paneli açılabilir; `Yenile` butonu ile panel güncellenebilir.
   - Kullanıcı kendi cezasını serbestçe ve gizli (ephemeral) görüntüleyebilir; başkasının cezasını görüntülemek `ModerateMembers` veya ayarlı moderasyon rolü gerektirir.
   - `tests/cezaBilgi.test.mjs` testleri (5/5), `npm run typecheck` ve `npm run build` hatasız geçti.
-- 2026-11-03 Seçmeli Ceza Kategorileri & Otomatik Katlanan Ceza Zinciri sistemi eklendi:
-  - `/ceza-kategori` slash ve `ceza-kategori`, `cezakategori`, `kategori-ayar`, `ceza-zinciri`, `cezazinciri` prefix komutları oluşturuldu.
-  - `/ceza-uygula` slash ve `ceza-uygula`, `cezauygula`, `cezalandır`, `cezalandir`, `inflict`, `punish`, `ceza-kes` prefix komutları oluşturuldu.
-  - Components V2 mimarisi ile Ceza Kategori Yönetim Paneli: Sunucu bazlı kategorileri, durumlarını ve ceza zincirini sayfalı listeler; `Varsayılanları Yükle` butonu ile 5 standart hazır şablonu (Reklam, Küfür, Spam, Troll, Dini-Milli) yükler; `Zorunluluğu Aç / Kapat` butonu ile ceza işlemlerinde kategori seçimini zorunlu veya serbest kılar.
-  - Gelişmiş Ceza Zinciri (Escalation Ladder) motoru: `parseLadderString`, `calculateEscalation` ve `getCategoryInfractionCount` ile kullanıcının o kategorideki aktif/kaldırılmamış önceki ihlalleri taranarak sıradaki yaptırım (`warn`, `timeout`, `mute`, `kick`, `jail`, `tempban`, `ban`) ve süresi otomatik belirlenir.
-  - `/ceza-uygula` komutunda kategori belirtilmediğinde hedefin ihlal sayısını ve alacağı sıradaki yaptırımı canlı gösteren Components V2 Kategori Seçim Menüsü açılır; seçim sonrası onay paneli ile infaz uygulanır.
-  - Ceza infazında hedef kullanıcıya DM bildirimi gönderilir, `moderation_cases` tablosuna kategori metadata'sı (`categoryId`, `categoryName`, `infractionCount`, `ladderStep`) yazılır, `moderation_case_logs` tablosuna ve owner moderasyon loguna işlenir.
-  - `/ceza-bilgi` ve `/mod-sicil` panellerine kategori adı ve ihlal sayısı rozeti (`● Kategori: Reklam ve Tanıtım (2. İhlal)`) entegre edildi.
-  - `tests/punishmentCategories.test.mjs` testleri (5/5), `npm run typecheck` ve `npm run build` hatasız geçti (Toplam 221 test başarılı).
+- 2026-11-04 Seçmeli Ceza Kategorileri & Otomatik Katlanan Ceza Zinciri sistemi geliştirildi ve zenginleştirildi:
+  - Spam ve Flood kategorisinde 2. ihlal cezası kullanıcının talebi doğrultusunda 15 dakikadan **10 dakikaya** düşürüldü/optimize edildi.
+  - Kategori sayısı 11'e genişletildi: `spam`, `kufur`, `reklam`, `troll`, `nsfw`, `saygisizlik`, `dini-milli`, `doxxing`, `ses-troll`, `hile-bot` ve `etiket-spam`.
+  - Hazır Ceza Şablonları (Presets) eklendi: `Standart Şablon` (11 kategori), `Katı Şablon` (yüksek moderasyon kuralları), `Hafif Şablon` (topluluk/yumuşak moderasyon).
+  - `/ceza-kategori` komutuna `detay <id>`, `düzenle <id>`, `sıfırla` ve `varsayılan-yükle [şablon]` alt komutları eklendi.
+  - `/ceza-kategori` ve `/ceza-uygula` komutlarında Discord Autocomplete entegrasyonu tamamlandı; yetkililer kategori yazarken canlı eşleşen kategoriler sunulur.
+  - Components V2 Kategori Detay Kartı (`buildCategoryDetailPayload`) geliştirildi: Kategori durumu, basamaklar, süreler, tek tıkla aktif/pasif yapma, silme ve listeye geri dönme butonları eklendi.
+  - İnfaz motorunda `mute` ve `jail` yaptırımları gerçek servislere ve fallback akışlarına bağlandı: Mute rolü yoksa otomatik Discord timeout uygulanır; Jail servisi kapalıysa yine timeout'a dönüştürülerek ceza asla kaybolmaz.
+  - `tests/punishmentCategories.test.mjs` testleri (6/6), `npm run typecheck`, `npm run build` ve tüm test süiti (222/222 test) %100 başarıyla geçti.
+- 2026-11-04 HoneyPot (Tuzak Kanal) Güvenlik Sistemi (SİSTEM 5) eklendi ve emojileri özel Discord ikonlarıyla zenginleştirildi:
+  - Kullanıcının ilettiği referans görsel tasarımı baz alınarak Components V2 uyarı kartı oluşturuldu. Standart/Unicode robot ve diğer emojiler yerine tamamen `src/emojiler.ts` içindeki özel Discord bot ikonu (`emojiler.bot.icon` - `<:icon_bot:1256522882918383658>`), koruma kalkanı ve uyarı ikonları entegre edildi.
+  - Kartta dinamik durum ve sayaç butonları (`Kicks: X` / `Bans: X`, `[icon_bot] AI: Aktif`, `Toplam: X`) yer alır.
+  - `/honeypot` ve `l!honeypot` komutları oluşturuldu; `kur`, `panel`, `ceza`, `durum`, `kart-yenile`, `sıfırla` alt komutları eklendi.
+  - Otomatik tuzak kanalı kurulumu (`setupHoneypotChannel`): `#honeypot` kanalı, `@everyone` yazma/okuma, bot tam yetki overwriteları ayarlanıp uyarı kartı sabitlenir.
+  - `handleHoneypotMessage`: Bellek içi $O(1)$ kanal cache kontrolü ile normal kanallara yük bindirmez. Bot sahibi, sunucu sahibi, yönetici ve muaf roller bypass edilir; yakalanan hesapların mesajı silinir, ayarlı ceza (`ban`, `kick`, `jail`, `timeout`) verilir, DM gönderilir, moderasyon siciline ve global loga kaydedilir, tuzak kartı sayaçları canlı güncellenir.
+  - Ban durumunda kullanıcının son 1 gün (24 saat) içindeki tüm mesajları Discord'un native API parametresi (`deleteMessageSeconds: 86400`) ile sunucu üzerinden otomatik silinir; bot tek tek mesaj silmekle uğraşmaz.
+  - Sunucu yöneticilerine güvenlik amaçlı otomatik DM bildirimi (`notifyAdminsHoneypotTrigger`): Sunucu sahibi ve Yönetici yetkisine sahip yetkililere yakalanan kullanıcı, tuzak kanalı, ceza ve sebep detaylarıyla otomatik DM alerti iletilir.
+  - `channelDelete` eventi: Tuzak kanalı Discord üzerinden manuel silinirse ayarlar otomatik temizlenir.
+  - `tests/honeypot.test.mjs` testleri (7/7), `npm run typecheck`, `npm run build` ve tüm test süiti (229/229 test) %100 başarıyla geçti.
+- 2026-11-06 Anti-Nuke & Sunucu Baskını Koruması (SİSTEM 4 Zirve Modülü) eklendi:
+  - `l!koruma` ve `/koruma` paneline entegre edildi ("Planlandı" statüsünden tam aktif yönetim paneline geçirildi); ayrıca `/antinuke` ve `l!antinuke` hibrit komutları eklendi.
+  - Koruma Kapsamı: Hızlı kanal silme/oluşturma, rol silme/oluşturma, tehlikeli yetki açma (`Administrator`, `ManageGuild`, `BanMembers`, vb.), toplu ban/kick, yetkisiz bot ekleme ve webhook saldırıları.
+  - Kayan zaman penceresi (sliding window rate limit) motoru ile saniyeler içinde seri işlem yapan rogue yetkililer anında tespit edilir.
+  - İnfaz & Yaptırım: `roles_remove` (yetki sıfırlama), `quarantine` (jail), `ban` (1 günlük mesaj silmeli) veya `kick`.
+  - Otomatik Geri Alma (Revert): Sunucuya sızdırılan yetkisiz botlar anında banlanır, rollere eklenen tehlikeli yetkiler otomatik geri çekilir.
+  - Güvenli Liste (Whitelist): Kullanıcı ve rol muafiyeti; sunucu sahibi ve bot sahipleri her zaman tam muaf.
+  - Acil Durum Yönetici Uyarısı (`notifyAdminsAntinuke`): Saldırı durumunda sunucu sahibi ve yöneticilere özel Discord kalkan ikonuyla anlık acil durum DM bildirimi iletilir.
+  - `tests/antinuke.test.mjs` testleri (8/8), `tests/protection.test.mjs` (55/55), `npm run typecheck`, `npm run build` ve tüm test süiti (237/237 test) %100 başarıyla geçti.
+
+- 2026-11-07 Seviye sistemi uygulaması: guild bazlı atomik metin/ses XP, ayarlanabilir eğri, V2 rank/top/yönetim, onaylı XP düzeltme/reset, rol ödülleri ve kalıcı tekrar kuyruğu eklendi. Unicode emoji yerine merkezi Discord ikonları kullanıldı. Yeni çekilişler gerçek profili okuyor. Canlı Discord kabulü ve opsiyonel canvas kartı açık; Seviye + klasörü korunuyor.
+
+- 2026-11-07 Seviye paneli kullanılabilirlik düzenlemesi: ana panel dropdownları ayrı butonların arkasına taşındı. Kanal/rol/bildirim/yönetici/ödül listeleri 15 seçenekli sayfalama kullanıyor; sayfalar arası seçimler korunuyor. Ödülde rol ID modalı kaldırıldı: yalnız seviye girilip rol listeden seçiliyor; mevcut ödüller listeden değiştirilip kaldırılabiliyor. Liste yenileme, boş liste, silinen son sayfada sınır düzeltmesi ve geçersiz/eski seçim kontrolleri eklendi.
+
+- 2026-11-07 Seviye listeleri sayfa başına dört dropdown × 15 seçenek, toplam 60 olacak şekilde genişletildi. Bir dropdown değiştirildiğinde yalnız kendi 15 seçeneği güncellenir; aynı sayfanın diğer menüleri ve diğer sayfalar korunur. Kanal, rol, yönetici, bildirim ve ödül seçimleri aynı düzeni kullanır.
+
+- 2026-11-07 Seviye butonlarının sabit yenileme ikonu kaldırıldı. Her aksiyon `src/emojiler.ts` içindeki uygun Discord ikonuna eşlendi; payload'lar ortak `emojiObject` yardımcısıyla oluşturuluyor. Sistem aç/kapat ikonu güncel duruma göre değişiyor.
+
+- 2026-11-07 Canvas rank kartı eklendi. `@napi-rs/canvas` ile 1200×500 PNG üretiliyor. Fontlar lisanslarıyla projeye eklendi; Type12 Media Gallery ve attachment:// kullanılıyor. Rank ve seviye kart komutları görsel gösteriyor; yenileme/sıralama ekleri doğru değiştiriyor. Avatar bozuk/erişilemezse baş harf, renderer kapasitesi dolu veya native modül hatalıysa mevcut V2 metin görünümü kullanılıyor.
+
+- 2026-11-07 Kullanılabilirlik: `seviye @üye`/ID doğrudan rank kartı, argümansız `seviye` kendi kartı, `seviye panel` ve `seviye-ayar` yönetim paneli. Kullanım yardımı satır satır örnekli oldu. Virgüllü birleşik XP formu kaldırılıp ayrı mesaj/ses/zorluk/bildirim formları eklendi; her kutu tek değer istiyor. Canvas LEXNAY başlığı beyaz yapıldı.
+- 2026-11-07 Seviye sistemi uçtan uca yeniden gözden geçirildi: komut/panel yetkileri ve revizyonları, atomik XP, ses oturumları, rol kuyruğu, çekiliş entegrasyonu, üyelik filtresi ve Canvas V2 akışı kontrol edildi. Bulunan bir blocker olmadı. 295/295 test, typecheck ve build başarılı. SİSTEM 8 yerel uygulama olarak tamamlandı; slash deploy ve canlı Discord/shard kabulü yayın öncesi açık.
+- 2026-11-07 Sunucu Tagı ödül modülü: profil identityGuildId eşleşmesiyle tag alan üyeye rol/duyuru, tag kaldırınca yalnız botun verdiği rolü kaldırma ve Components V2 ayar paneli eklendi. 302/302 test, typecheck ve build başarılı; canlı Discord kabulü ve slash deploy açık.
+- 2026-11-07 Tag panelindeki yerleşik rol/kanal seçicileri seviye panelindeki düzene geçirildi: ayrı seçim ekranları, dört dropdown × 15 seçenek, 60/sayfa, yenile/temizle/geri kontrolleri. Sayfa değişiminde seçim korunur; menü dışı seçim reddedilir. Arayüz revizyonu ayar revizyonundan ayrıldı. Tag servis/panel testleri 8/8 ve typecheck başarılı; canlı kabul açık.
+- 2026-11-07 Tag sistemi son kontrolü tamamlandı. Yalnız tag değişiminde eksik event, profil isteği hatasında cache ile rol silme, rol hatasının duyuruyu engellemesi ve bekleyen rol işlemlerinin restart sonrası kalması giderildi. UserUpdate/GuildMemberAvailable, bilinen üyeler için 20 kişilik dönen onarım turu, ayrılan üye temizliği, güncel ayar kontrolü ve jail rol izolasyonu eklendi. 309/309 test, typecheck/build ve diff kontrolü başarılı. Yerel uygulama tamamlandı; canlı Discord/slash deploy açık.
+- 2026-11-07 SİSTEM 15 Oto-Cevap & Özel Tetikleyiciler sistemi tamamlandı: `!oto-cevap` ve `/oto-cevap` ile Components V2 Master Paneli, modal formla oto-cevap ekleme/düzenleme, 4 eşleşme türü (`exact`, `contains`, `startsWith`, `endsWith`), `{user}`, `{guild.name}`, `{channel}` vb. dinamik değişkenler, mesaja yanıt/kanala gönder/DM modları, tetikleyiciyi silme ayarı, bellek içi O(1) önbellekleme ve kullanıcı bazlı cooldown spam koruması eklendi. `tests/autoResponder.test.mjs` (8/8 test), 329/329 tüm test süiti, `npm run typecheck` ve `npm run build` %100 başarıyla doğrulandı.
+
+- 2026-11-07 Menü/buton rol modülleri eklendi. `/rol-panel` ve prefix `rol-panel`, `menü-rol`, `menu-rol`, `buton-rol`; 25 panel/guild, 100 rol/panel, dört mod, min/max, gerekli/yasaklı roller, log, önizleme, taslak/yayın ayrımı ve kişisel sayfalama. Çokludan tek role geçişte dropdown default sınırı ve başarısız yayını açma kontrolü düzeltildi. 329/329 test, typecheck/build ve diff kontrolü başarılı; canlı Discord kabulü açık.
+
+- 2026-11-08 Menü/buton rol sistemi hata taraması: üst sınır düşürülünce rol azaltmanın kilitlenmesi, işlem sırasında gerekli rol/kanal erişimi kaybı, yayıncı yetkisi ve durdurma yarışları, başarılı rol sonrası ekran hatasında sonuç kaybı ve başarısız ilk Discord yanıtında busy kilidi düzeltildi. Önkoşul rolünü kendi kaldıran yetkili tek rol geçişi korunuyor. 20 odak testi ve tüm paket 337/337; typecheck/build/diff başarılı. Canlı Discord kabulü açık.
+
+- 2026-11-08 Ceza DM ayarları tamamlandı: varsayılan açık guild bazlı kontrol, 1200 karakter şablon, dokuz değişken, V2 önizleme/kendine test (15 sn), CAS ve taze yetki. Ortak servis manuel/kategori/mute/jail/HoneyPot hedef akışları ve süreli kaldırmalarda kullanılıyor; admin güvenlik DM'leri ayrıdır. 50007 erişim/gizlilik olarak, diğer hatalar gerçek koduyla kaydedilir. 26 dosyada 351 senaryo, typecheck/build/diff başarılı; canlı deploy yapılmadı.
+- Doğrulama notu: mevcut sandbox'ta `node --import tsx --test ...` bazı koşullarda iç senaryolar yerine yalnız dosya raporu üretti. Son doğrulama her dosyanın `node --import tsx tests/<dosya>.test.mjs` olarak ayrı process çalıştırılması ve senaryo sayılarının toplanmasıyla yapıldı.
+
+- 2026-11-08: Ceza panellerine özel mesaj ikonu ile Ceza DM kısayolu eklendi. Ayrı ephemeral V2 ayar paneli açılır; bekleyen ceza onayı korunur. Sahiplik ve güncel Sunucuyu Yönet yetkisi kontrol edilir. Kısayol/yetki testleri dahil 102 ilgili senaryo başarılı.
+
+- 2026-11-08 Ceza DM son denetimi tamamlandı: gönderim/kapama, kalıcı idempotency, başarısız DM logu, ceza sırası, çift bildirim, panel sahipliği/güncel yetki/CAS ve kısayol akışları incelendi. Yeni hata bulunmadı. Belirsiz gönderimin tekrar denenmemesi, sunucular arası anahtar ayrımı, bot ve başka kullanıcıya test gönderiminin engellenmesi ek regresyonla doğrulandı. 9 ilgili dosyada 116 senaryo başarılı. Canlı Discord kabulü ve slash deploy ayrıca bekliyor.
+
+## 8 Kasım 2026 — Süreli Rol
+
+- SQLite niyet kaydı, açılış/30 sn scheduler, yarım işlem uzlaştırma ve izin/API hatası sonrası yeniden deneme eklendi. Süre 1 sn–365 gün.
+- Hibrit sureli-rol komutu: panel/ver/guncelle/sonlandir. V2 panelde kullanıcı seçimi, 4 × 15 rol seçeneği/sayfa, süre modalı, aktif kayıtlar ve erken sonlandırma var.
+- Mevcut role sahip üye reddedilir; güncel aktör/bot yetkisi ve hiyerarşi denetlenir. Kayıt sürümü eski panelin yeni/değişmiş kayda müdahalesini engeller.
+- Canlı Discord kabulü ve slash deploy ayrıca açık.
+- Doğrulama: 12 süreli rol testi ve 14 ilgili panel regresyonu, typecheck/build ve diff kontrolü başarılı.
+
+- 2026-11-08 Süreli rol son denetimi tamamlandı: üye dropdown’ı kaldırıldı. `l!sureli-rol @kullanıcı` / ID ve `/sureli-rol panel kullanici` hedefe bağlı panel açar; üyenin sunucuda bulunması denetlenir. Rol listesi bot verisini tazeler. 15 süreli rol + 14 panel regresyonu, typecheck/build/diff başarılı. İncelenen akışlarda yeni engelleyici hata bulunmadı; canlı kabul ve slash deploy açık.
+
+## 8 Kasım 2026 — Gelişmiş Yardım
+
+- [x] Dinamik yüklenen katalog/kategoriler ve tekil sayılar; V2 kategori/sistem/bot bilgisi menüleri, özel ikonlar ve bağlantılar.
+- [x] Türkçe/alias arama modalı ve doğrudan yardım araması; prefix/slash/alt komut/seçenek/yetki detayları ve sistem rehberleri.
+- [x] Sahip/mesaj/bağlam/revizyon/TTL/busy kontrolü, sayfalama ve edit hata toparlama; owner komutları yalnız özel slash/DM yardımında görünür.
+- [x] 13 yardım testi + 29 ilgili panel regresyonu, typecheck/build/diff başarılı.
+- [ ] Slash arama alanı deploy ve gerçek Discord masaüstü/mobil kabulü.
+
+- 2026-11-08 Yardım son denetimi tamamlandı. Üç hata düzeltildi: aramada boşluk/prefix harf farkı; public yanıtlanmış etkileşimi özel sanarak owner kataloğunu açma; uzun API hata metninin Discord sınırını aşması. Üçü de önce başarısız sonra başarılı regresyonla doğrulandı. 16 yardım + 29 panel testi, typecheck/build/diff başarılı. Kaynak ve yerel test kapsamı tamamlandı; slash deploy/canlı Discord kabulü açık.
+
+## 8 Kasım 2026 — Karşılama Sistemi
+
+- [x] karşılama-panel/karşılama ve ASCII prefix alias, /karsilama V2 paneli. Kalıcı ayar, CAS, ayrı giriş/ayrılma/DM, bot filtresi ve sınırlı üye mention.
+- [x] 4×15 kanal seçimi/sayfa, üç şablon, avatar/bilgi/renk, özel önizleme, 15 sn deneme cooldown ve onaylı sıfırlama.
+- [x] Güvenlik kontrolleri sonrası üyelik kontrolü; kalıcı olay/teslimat ve rejoin ayrımı; kanal/DM bağımsızlığı, belirsiz sonuçta yeniden göndermeme ve 90 gün sınırlı temizlik.
+- [x] Son inceleme yarış/partial/offline oturum senaryoları düzeltildi; 21 karşılama + 131 ilgili regresyon, typecheck/build/diff başarılı.
+- [ ] Slash deploy ve gerçek Discord giriş/ayrılma/DM, masaüstü/mobil kabulü.
+
+- 2026-11-08 Karşılama görünümü: mesaj ve üye bilgileri tek section metninde birleştirilerek avatar kaynaklı boşluk kaldırıldı. Görünüm paneline Normal Metin / V2 Kart seçimi eklendi; giriş/ayrılma/DM için ortak, kalıcıdır. Metin çıktısı şablonla sınırlı, 2000 karakter; metin önizlemesi ephemeral olup V2 bayrağı taşımaz. Kart varsayılanı ve mevcut ayarlar korunur. 24 karşılama testi, typecheck/build/diff başarılı.
+
+- 2026-11-08 Karşılama son tam denetimi tamamlandı. Ayrılma mesajı kanal sorgusunda beklerken rejoin olursa eski Güle Güle mesajı artık gönderilmez; gerçek leave için absent + aynı session şartı eklendi. Hata önce başarısız sonra başarılı regresyonla doğrulandı. Eski format ayarı uyumluluğu, düz metin join/leave/DM, eşzamanlı tıklama ve stale modal/CAS testleri eklendi. 27 karşılama + 131 regresyon (158 senaryo), typecheck/build/diff başarılı. Kaynak/yerel kapsam tamamlandı; canlı Discord ve deploy açık.
+- 2026-11-08 AFK Sistemi geliştirildi: `/afk` ve `l!afk` hibrit komutları eklendi. `afk_users` tablosu ve başlangıç önbelleği oluşturuldu. `[AFK]` takma ad güncellemesi ve geri yüklemesi, 5 saniyelik çıkış koruması, 8 saniyede otomatik silinen hoş geldin ve etiketleme bilgilendirmeleri, 10 saniyelik kanal+kullanıcı spam koruması sağlandı. 9 AFK testi ve 421 genel entegrasyon testi başarılı, typecheck/build temiz. Canlı Discord deploy ve kabulü açık.
+
+- 2026-11-14 Statbot tarzı istatistik sistemi eklendi: `l!u @üye`, `l!me [@üye]`, `l!t`/`l!top` (ve `/istatistik kullanici|top`). Mesaj ve ses (tüm ses süresi) günlük/kanal bazlı `stats_*` tablolarında 30 gün tutulur, kartlar 14 günlük pencereyi UTC ile gösterir. Seviye kartı aynı koyu panel stiline geçirildi (ortak `cardKit.ts`). Seviye sıralaması prefix komutu `l!top` yerine `l!sıralama` oldu. Slash deploy ve canlı Discord kabulü açık.
+- 2026-11-14 Tespit edilen 4 hata düzeltildi ve **Neden Aramızda Değil (SİSTEM 19)** tamamlandı:
+  - Anti-Nuke `whitelistRoleIds` kontrolü member cache sweeper sonrası `guild.members.fetch` fallback (`isExecutorBypassed`) yapacak şekilde düzeltildi.
+  - Tüm moderasyon sicil (`caseNumber` & `globalCaseNumber`) üretimi `createModerationCaseAtomic` (`src/utils/moderationCaseStore.ts`) altında SQLite `BEGIN IMMEDIATE` işlemiyle atomik hale getirildi.
+  - `/neden yasaklandım` ve `/sunucular-yasaklandığım` tüm shardlar arasında `client.shard.broadcastEval` ile tarama yapacak şekilde güncellendi; başka kullanıcıyı sorgulama bot sahibi veya hedef sunucu yetkisiyle koruma altına alındı.
+  - `protectionPanel.ts` select menüsünden yanlış `Anti-Nuke (Yakında)` etiketi kaldırıldı.
+  - `member_leave_logs` tablosu ve `guildMemberRemove` / `guildAuditLogEntryCreate` / `guildBanAdd` korelasyonu ile `/neden-aramızda-değil` (`nedenaramızdadeğil`) ve `/neden komut:Neden aramızda değil` Components V2 panelleri eklendi (`left` / `kicked` / `banned` / `unknown`, sayfalama, filtreleme, yetki kontrolü).
+  - `npm run typecheck`, `npm run build` ve 466/466 test (`tests/bugFixes.test.mjs`, `tests/nedenAramizdaDegil.test.mjs`, `tests/antinuke.test.mjs`, `tests/protection.test.mjs` dahil) başarıyla geçti. Canlı Discord kabulü ve slash deploy (`npm run deploy:commands`) açık.
+
+- 2026-11-14 Gelişmiş koruma eklendi (`l!raid` / `/koruma-gelismis`): raid koruması (katılım patlamasında jail sistemi hazırsa yeni üyeleri otomatik jail), kademeli ceza (ihlal sayısına göre uyarı/timeout/jail/kick/ban + warn aksiyonu için moderasyon sicili), bot mesajı taraması (varsayılan kapalı, izinli bot listesi) ve yetkili flood sınırı (spam limitinin katı aşılınca Mesajları Yönet yetkilileri de işlem görür). Ayarlar `protection_advanced`, ihlaller `protection_strikes` tablosunda. Slash deploy ve canlı Discord kabulü açık.
+
+- 2026-11-14 V2 yayın hazırlığı: ilk kullanım onay kapısı (`guild_onboarding`, `TERMS_VERSION`), `l!bilgi` / `/bilgi` bilgilendirme paneli, sunucuya katılınca hoş geldiniz paneli (`guildCreate`), sunucudan çıkarılınca 30 gün sonra veri silme (`guildDelete` + temizlik), davet bağlantısı Yönetici yerine gerçek yetki listesiyle, yakalanmamış hata yakalayıcıları ve `npm run db:backup`. Onay öncesi komutlar ve istatistik toplama kapalı; koruma sistemleri çalışmaya devam eder. `PRIVACY_URL` / `TERMS_URL` env ile eklenir. Slash deploy ve canlı kabul açık.
+
+- 2026-11-14 Yayın öncesi hata taraması: mesaj akışında alt sistemler birbirinden yalıtıldı, ready başlangıç sırası düzeltildi (davet snapshot artık süre dolum taramalarını geciktirmez), davet takibi yalnızca davet şartlı aktif çekilişi olan sunucularda ve hataya dayanıklı çalışır, çıkarılmış üye önbelleği yüzünden botlar ses istatistiğine giriyordu (düzeltildi), prefix komutlarına 1 sn / istatistik kartlarına 4 sn bekleme süresi, istemci hata dinleyicileri eklendi.
+
+- 2026-11-14 SİSTEM 10 Özel Oda (TempVoice) eklendi: `l!ozeloda` / `/ozeloda` kurulum paneli (otomatik kurulum, oluşturma kanalları, kategori, roller, limitler), `l!oda` / `/oda` oda komutları ve oda sohbetinde kalıcı kontrol paneli (isim, limit, kilit, gizle, izin/engel/at, devret/devral, ses kalitesi, sıfırla, sil). Sahip ayrılırsa otomatik devir, boş oda silinir, üye tercihleri hatırlanır, ses istatistiğinde odalar tek "Özel Odalar" kaydında toplanır. Tablolar: `tempvoice_settings`, `tempvoice_rooms`, `tempvoice_prefs`. Slash deploy ve canlı kabul açık.
+
+- 2026-11-14 Kontrol turu: `/bot` paneli ve açılış banner davet bağlantıları hâlâ Yönetici (permissions=8) istiyordu, tek kaynağa (`utils/invite.ts`) bağlandı (helpPanel↔onboardingPanel döngüsel içe aktarma da kalktı). Özel Oda: hub kanalının kendi izinleri (konuşamaz vb.) odalara kopyalanmıyor; yeni oda süpürgede ilk 15 sn silinmez.
+
+- 2026-11-14 Global hata bildirimi (`errorReporter`): logger.error, yakalanmamış hatalar, shard ölümü/hazır olayları sunucu 1199989967921881200 / kanal 1571241316086718618 içine V2 mesaj olarak düşer; aynı hata 5 dk tekrar bildirilmez, 10 dakikada en fazla 15 mesaj, token ve rutin Discord hata kodları (10003, 50013 vb.) süzülür. Küfür filtresi (`l!kufur` / `/kufur`): hazır liste + özel kelime, kök (`salak*`) ve tam kelime eşleşmesi, harf değiştirme/nokta/boşluk/tekrar kaçışları, muaf kelime/rol/kanal, sil/uyar/zamanaşımı işlemleri; koruma akışına ve kademeli cezaya bağlı; özel oda adlarında da çalışır. Slash deploy ve canlı kabul açık.
+
+- 2026-11-14 Küfür filtresi genişletildi: hazır liste Standart/Sıkı seviye (Sıkı: aptal, salak, gerizekalı vb. hakaretler), ek küfür kökleri ve İngilizce yaygın küfürler; bağlantı, özel emoji ve etiket içindeki kelimeler taranmaz. Harici API kullanılmadı (gizlilik metni "üçüncü taraflara gönderilmez" diyor); açık liste LDNOOBW (CC-BY-4.0) incelendi, yalnızca ~15 kökün çekimlerini içerdiği için kopyalanmadı.
+
+- 2026-11-14 Öz denetim düzeltmeleri: davet artık Sunucuyu Yönet istemiyor (yalnızca çekiliş davet şartı için isteğe bağlı), bilgilendirme metnine koruma sayaçları/küfür ayarları/özel oda tercihleri eklendi, yardım rehberi `top` karışıklığı giderildi ve İstatistik rehberi eklendi, küfür özel kelime listesi artık kesilmeden gösteriliyor, özel oda kaydı temizliği channelDelete içinde diğer temizlikleri engellemez.

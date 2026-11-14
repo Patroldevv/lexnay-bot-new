@@ -1,6 +1,6 @@
 import { pathToFileURL } from "node:url";
 import { readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { join, basename, dirname } from "node:path";
 import type { RESTPostAPIChatInputApplicationCommandsJSONBody } from "discord.js";
 import type { LexnayClient } from "../client/LexnayClient.js";
 import type { LexnayCommand } from "../types/command.js";
@@ -38,6 +38,8 @@ export async function loadCommands(
       logger.warn(`Command file skipped because it has no default export: ${commandFile}`);
       continue;
     }
+
+    command.help = { ...command.help, category: command.help?.category ?? basename(dirname(commandFile)).replace(/\s*\+$/, "") };
 
     if (command.slash) {
       client.commands.set(command.slash.data.name, command);

@@ -199,7 +199,8 @@ test("startUnwarnConfirmation opens confirmation panel when valid warn exists", 
   assert.equal(embed.color, 0x2ecc71); // Green
 
   const components = source.payload.components[0].components;
-  assert.equal(components.length, 2);
+  assert.equal(components.length, 3);
+  assert.equal(components[2].label, "Ceza DM");
   assert.equal(components[0].label, "Evet");
   assert.equal(components[1].label, "Hayır");
 });

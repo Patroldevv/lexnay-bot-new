@@ -1,5 +1,7 @@
+import { moderationDmEntryButton, moderationDmEntryRow } from "./moderationDmEntry.js";
+import { linkModerationDmCase, sendModerationDm } from "./moderationDmService.js";
 import { randomUUID } from "node:crypto";
-import { and, eq, notInArray, sql } from "drizzle-orm";
+import { and, inArray, eq, notInArray, sql } from "drizzle-orm";
 import {
   ButtonStyle,
   EmbedBuilder,
@@ -19,6 +21,7 @@ import { isOwner } from "./ownerOnly.js";
 import { logger } from "./logger.js";
 import { emojiler, emojiMention } from "../emojiler.js";
 import { sendOwnerModerationLog } from "./ownerPanel.js";
+import { createModerationCaseAtomic } from "./moderationCaseStore.js";
 
 const customIdPrefix = "lexnay-mod";
 const pendingActions = new Map<string, PendingModerationAction>();
@@ -288,7 +291,8 @@ export async function startUnwarnConfirmation(
     embeds: [buildConfirmationEmbed(pending, targetUser, targetMember)],
     components: [buttonRow(
       button("Evet", `${customIdPrefix}:confirm:${pending.id}:yes`, ButtonStyle.Success, emojis.approve),
-      button("Hayır", `${customIdPrefix}:confirm:${pending.id}:no`, ButtonStyle.Danger, emojis.reject)
+      button("Hayır", `${customIdPrefix}:confirm:${pending.id}:no`, ButtonStyle.Danger, emojis.reject),
+      moderationDmEntryButton(pending.moderatorId)
     )],
     ephemeral: false
   });
@@ -425,7 +429,7 @@ export async function handleModerationComponent(interaction: ButtonInteraction, 
     pendingActions.delete(actionId);
     await interaction.editReply({
       embeds: [buildCompletedEmbed(pending, result)],
-      components: []
+      components: [moderationDmEntryRow(pending.moderatorId)]
     });
   } catch (error) {
     await interaction.followUp({
@@ -750,7 +754,8 @@ async function startModerationConfirmation(
     embeds: [buildConfirmationEmbed(pending, targetUser, targetMember)],
     components: [buttonRow(
       button("Evet", `${customIdPrefix}:confirm:${pending.id}:yes`, ButtonStyle.Success, emojis.approve),
-      button("Hayır", `${customIdPrefix}:confirm:${pending.id}:no`, ButtonStyle.Danger, emojis.reject)
+      button("Hayır", `${customIdPrefix}:confirm:${pending.id}:no`, ButtonStyle.Danger, emojis.reject),
+      moderationDmEntryButton(pending.moderatorId)
     )],
     ephemeral: false
   });
@@ -967,6 +972,16 @@ async function executeModerationAction(
   pending: PendingModerationAction
 ): Promise<{ caseNumber: number | null; globalCaseNumber: number | null; caseSaved: boolean }> {
   const auditReason = formatAuditReason(pending.reason, actorId);
+  const beforeDm = ["ban", "tempban", "kick"].includes(pending.type);
+  const notifyDm = (caseId: string | null = null, caseNumber: number | null = null) => sendModerationDm(guild, {
+    key: `manual:${pending.id}:${pending.type}`, targetId: pending.targetId, actorId, action: pending.type,
+    reason: pending.reason, durationMs: pending.durationMs ?? null, phase: beforeDm ? "before" : "after", caseId, caseNumber
+  });
+  if (beforeDm) {
+    await notifyDm();
+    const changedPermission = await moderationPermissionError(guild, actorId, pending.targetId, pending.type);
+    if (changedPermission) throw new Error(changedPermission);
+  }
 
   if (pending.type === "ban" || pending.type === "tempban") {
     if (pending.durationMs) {
@@ -995,29 +1010,6 @@ async function executeModerationAction(
       throw new Error("Uyarılacak kullanıcı sunucuda bulunamadı.");
     }
 
-    try {
-      const guildIcon = guild.iconURL();
-      await targetMember.send({
-        embeds: [
-          new EmbedBuilder()
-            .setColor(0xf1c40f)
-            .setTitle(`${emoji(emojis.time)} ${guild.name} Sunucusunda Uyarıldın`)
-            .setDescription([
-              `**${guild.name}** sunucusunda bir yetkili tarafından uyarıldın.`,
-              "",
-              `● **Sebep:** ${pending.reason}`,
-              `● **Yetkili:** <@${actorId}>`,
-              `● **Tarih:** <t:${Math.floor(Date.now() / 1000)}:F>`
-            ].join("\n"))
-            .setFooter({
-              text: `${guild.name} • Moderasyon Sistemi`,
-              ...(guildIcon ? { iconURL: guildIcon } : {})
-            })
-        ]
-      }).catch(() => null);
-    } catch {
-      // DM kapalıysa görmezden gel
-    }
   } else if (pending.type === "unwarn") {
     if (pending.targetCaseId) {
       await db
@@ -1030,32 +1022,6 @@ async function executeModerationAction(
         .where(eq(moderationCases.id, pending.targetCaseId));
     }
 
-    const targetMember = await guild.members.fetch(pending.targetId).catch(() => null);
-    if (targetMember) {
-      try {
-        const guildIcon = guild.iconURL();
-        await targetMember.send({
-          embeds: [
-            new EmbedBuilder()
-              .setColor(0x2ecc71)
-              .setTitle(`${emoji(emojis.approve)} ${guild.name} Sunucusundaki Uyarın Kaldırıldı`)
-              .setDescription([
-                `**${guild.name}** sunucusundaki uyarın (#${pending.caseNumber ?? "Bilinmiyor"}) bir yetkili tarafından kaldırıldı.`,
-                "",
-                `● **Kaldırma Sebebi:** ${pending.reason}`,
-                `● **Yetkili:** <@${actorId}>`,
-                `● **Tarih:** <t:${Math.floor(Date.now() / 1000)}:F>`
-              ].join("\n"))
-              .setFooter({
-                text: `${guild.name} • Moderasyon Sistemi`,
-                ...(guildIcon ? { iconURL: guildIcon } : {})
-              })
-          ]
-        }).catch(() => null);
-      } catch {
-        // DM kapalıysa görmezden gel
-      }
-    }
   } else {
     const targetMember = await guild.members.fetch(pending.targetId);
     await targetMember.kick(auditReason);
@@ -1063,6 +1029,8 @@ async function executeModerationAction(
 
   try {
     const moderationCase = await createModerationCase(guild.id, actorId, pending);
+    if (beforeDm) linkModerationDmCase(guild.id, `manual:${pending.id}:${pending.type}`, moderationCase.caseId);
+    if (!beforeDm && pending.type !== "nick") await notifyDm(moderationCase.caseId, moderationCase.caseNumber);
 
     await sendOwnerModerationLog(client, {
       caseId: moderationCase.caseId,
@@ -1084,6 +1052,7 @@ async function executeModerationAction(
     return { ...moderationCase, caseSaved: true };
   } catch (error) {
     logger.error(`Moderasyon sicil kaydı yazılamadı: ${pending.type}:${pending.targetId}`, error);
+    if (!beforeDm && pending.type !== "nick") await notifyDm();
     return {
       caseNumber: null,
       globalCaseNumber: null,
@@ -1104,17 +1073,6 @@ async function createModerationCase(
   createdAt: Date;
   metadata: Record<string, unknown>;
 }> {
-  const [lastCase] = await db
-    .select({ value: sql<number>`coalesce(max(${moderationCases.caseNumber}), 0)` })
-    .from(moderationCases)
-    .where(eq(moderationCases.guildId, guildId));
-  const [lastGlobalCase] = await db
-    .select({ value: sql<number>`coalesce(max(${moderationCases.globalCaseNumber}), 0)` })
-    .from(moderationCases);
-  const caseNumber = Number(lastCase?.value ?? 0) + 1;
-  const globalCaseNumber = Number(lastGlobalCase?.value ?? 0) + 1;
-  const caseId = randomUUID();
-  const now = new Date();
   const status = pending.type === "unban" || pending.type === "untimeout" || pending.type === "unwarn"
     ? "revoked"
     : pending.type === "kick" || pending.type === "nick"
@@ -1135,71 +1093,63 @@ async function createModerationCase(
       originalReason: pending.originalReason
     } : {})
   };
-
-  await db.insert(moderationCases).values({
-    id: caseId,
+  const isRevocation = pending.type === "unban" || pending.type === "untimeout" || pending.type === "unwarn";
+  const created = createModerationCaseAtomic({
     guildId,
-    caseNumber,
-    globalCaseNumber,
     type: pending.type,
     targetId: pending.targetId,
     moderatorId: actorId,
     reason: pending.reason,
     durationMs: pending.durationMs ?? null,
     status,
-    createdAt: now,
     expiresAt: pending.expiresAt ?? null,
-    revokedAt: pending.type === "unban" || pending.type === "untimeout" || pending.type === "unwarn" ? now : null,
-    revokedBy: pending.type === "unban" || pending.type === "untimeout" || pending.type === "unwarn" ? actorId : null,
-    metadata
-  });
-
-  await db.insert(moderationCaseLogs).values({
-    id: randomUUID(),
-    caseId,
-    guildId,
-    action: pending.type,
-    actorId,
-    data: {
-      globalCaseNumber,
-      caseNumber,
-      targetId: pending.targetId,
-      reason: pending.reason,
-      ...(pending.type === "unwarn" ? {
-        revokedCaseNumber: pending.caseNumber,
-        revokedCaseId: pending.targetCaseId
-      } : {})
-    },
-    createdAt: now
-  });
-
-  if (pending.type === "unwarn" && pending.targetCaseId) {
-    await db.insert(moderationCaseLogs).values({
-      id: randomUUID(),
-      caseId: pending.targetCaseId,
-      guildId,
-      action: "unwarn",
-      actorId,
-      data: {
-        unwarnCaseNumber: caseNumber,
-        globalCaseNumber,
-        reason: pending.reason
+    revokedAt: isRevocation ? new Date() : null,
+    revokedBy: isRevocation ? actorId : null,
+    metadata,
+    buildLogs: ({ caseNumber, globalCaseNumber, createdAt }) => [
+      {
+        action: pending.type,
+        actorId,
+        data: {
+          globalCaseNumber,
+          caseNumber,
+          targetId: pending.targetId,
+          reason: pending.reason,
+          ...(pending.type === "unwarn" ? {
+            revokedCaseNumber: pending.caseNumber,
+            revokedCaseId: pending.targetCaseId
+          } : {})
+        },
+        createdAt
       },
-      createdAt: now
-    });
-  }
+      ...(pending.type === "unwarn" && pending.targetCaseId ? [{
+        caseId: pending.targetCaseId,
+        guildId,
+        action: "unwarn",
+        actorId,
+        data: {
+          unwarnCaseNumber: caseNumber,
+          globalCaseNumber,
+          reason: pending.reason
+        },
+        createdAt
+      }] : [])
+    ]
+  });
 
   return {
-    caseId,
-    caseNumber,
-    globalCaseNumber,
-    status,
-    createdAt: now,
+    caseId: created.caseId,
+    caseNumber: created.caseNumber,
+    globalCaseNumber: created.globalCaseNumber,
+    status: created.status,
+    createdAt: created.createdAt,
     metadata
   };
 }
 
 export async function sweepExpiredModerationCases(client: LexnayClient): Promise<number> {
+  const ownedGuildIds = client.shard ? [...client.guilds.cache.keys()] : null;
+  if (ownedGuildIds?.length === 0) return 0;
   const batchSize = 100;
   const skippedCaseIds: string[] = [];
   let completedCount = 0;
@@ -1212,6 +1162,7 @@ export async function sweepExpiredModerationCases(client: LexnayClient): Promise
       .where(and(
         sql`${moderationCases.type} in ('ban', 'tempban')`,
         eq(moderationCases.status, "active"),
+        ownedGuildIds ? inArray(moderationCases.guildId, ownedGuildIds) : undefined,
         sql`${moderationCases.durationMs} is not null`,
         sql`${moderationCases.expiresAt} is not null`,
         sql`${moderationCases.expiresAt} <= ${now}`,
@@ -1291,6 +1242,7 @@ export async function sweepExpiredModerationCases(client: LexnayClient): Promise
           logger.error(`Süreli ban global logu gönderilemedi: ${moderationCase.id}`, error);
         });
 
+        await sendModerationDm(guild, { key: `ban-expire:${moderationCase.id}`, targetId: moderationCase.targetId, actorId, action: "unban", reason, phase: "after", caseId: moderationCase.id, caseNumber: moderationCase.caseNumber });
         completedCount += 1;
       } catch (error) {
         skippedCaseIds.push(moderationCase.id);

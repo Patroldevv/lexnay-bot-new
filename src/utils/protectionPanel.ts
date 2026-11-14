@@ -44,10 +44,20 @@ import { emojiler, emojiMention, type LexnayEmoji } from "../emojiler.js";
 import type { LexnayClient } from "../client/LexnayClient.js";
 import { config } from "../config.js";
 import { isOwner } from "./ownerOnly.js";
+import { getAdvancedProtection } from "./advancedProtection.js";
+import { findProfanity, getProfanitySettings, type ProfanitySettings } from "./profanity.js";
+import { applyViolationConsequences } from "./protectionEscalation.js";
 import { logger } from "./logger.js";
 import { showGuildLogPanel } from "./guildLogPanel.js";
 import { getGuildLogSettings, logChannelSummary } from "./guildLogSettings.js";
 import { logProtectionEvent, safeLogText } from "./guildLogDelivery.js";
+import {
+  getAntinukeSettings,
+  saveAntinukeSettings,
+  antinukeActionDisplayName,
+  type AntinukeAction,
+  type AntinukeSettings
+} from "./antiNukeService.js";
 import { EmojiSpamTracker, clampEmojiLimit, emojiLimits, type EmojiHit } from "./emojiSpam.js";
 import { clearManagerAlerts, managerAlertStatus, recordManagerAlert, requireAlertAdministrator, sendManagerAlertTest } from "./managerAlerts.js";
 import { acquireProtectionAction } from "./protectionActionLock.js";
@@ -231,8 +241,8 @@ const protectionItems: Array<{
   {
     key: "antinuke",
     title: "Anti-Nuke",
-    summary: "Sunucu güvenlik sistemi yakında",
-    description: "Rol/kanal silme, toplu ban, webhook saldırısı ve yetki kötüye kullanımı için ayrı Anti-Nuke sistemi sonraki aşamada hazırlanacak."
+    summary: "Sunucu baskını ve yetkili koruması",
+    description: "Rol/kanal silme, toplu ban/kick, bot ekleme ve tehlikeli yetki açma saldırılarını anında engeller."
   },
   {
     key: "manager-alert",
@@ -297,7 +307,7 @@ function protectionNotice(user: User, description: string, success = false): Emb
     .setDescription(safeLogText(description, 2000)).setFooter({ text: user.username, iconURL: user.displayAvatarURL({ size: 128 }) });
 }
 
-export async function showProtectionPanel(source: ProtectionSource, _client: LexnayClient, help = false): Promise<void> {
+export async function showProtectionPanel(source: ProtectionSource, _client: LexnayClient, help = false, initialKey?: ProtectionKey): Promise<void> {
   const user = "author" in source ? source.author : source.user;
   if (!source.guild) {
     await source.reply({ embeds: [protectionNotice(user, "Koruma paneli yalnızca sunucuda kullanılabilir.")] });
@@ -310,6 +320,7 @@ export async function showProtectionPanel(source: ProtectionSource, _client: Lex
     await requireProtectionManager(source.guild, user.id);
     const session = newProtectionSession(source.guild.id, user.id);
     session.help = help;
+    if (initialKey) session.key = initialKey;
     const payload = await renderProtectionPanel(source.guild, user, session);
     const sent = message ? await message.edit(payload) : !("author" in source) ? await source.editReply(payload) : null;
     if (sent) session.messageId = sent.id;
@@ -341,7 +352,7 @@ export async function handleProtectionComponent(interaction: ProtectionComponent
     await deny("Panel değişti veya bir işlem sürüyor. Güncel paneli kullanın."); return;
   }
   protectionLocks.add(session.guildId);
-  const modalOpening = action === "numbers" && interaction.isButton();
+  const modalOpening = (action === "numbers" || action === "antinuke-numbers") && interaction.isButton();
   try {
     if (!modalOpening) {
       if (interaction.isModalSubmit()) {
@@ -352,12 +363,29 @@ export async function handleProtectionComponent(interaction: ProtectionComponent
     }
     await requireProtectionManager(interaction.guild, ownerId);
     let settings = await getLinkProtectionSettings(session.guildId, true);
-    const mutating = ["toggle", "mode", "actions", "save-numbers", "alert-toggle", "alert-cooldown", "roles-add", "roles-remove", "roles-clear-confirm"].includes(action ?? "");
+    const mutating = [
+      "toggle", "mode", "actions", "save-numbers", "alert-toggle", "alert-cooldown",
+      "roles-add", "roles-remove", "roles-clear-confirm",
+      "antinuke-toggle", "antinuke-action", "antinuke-revert", "antinuke-dm", "antinuke-save-numbers", "antinuke-wl-role"
+    ].includes(action ?? "");
     if ((mutating || modalOpening) && session.settingsVersion !== settingsVersion(settings)) {
       throw new Error("Ayarlar başka bir panelde değişti. Yenile ile güncel ayarları alın.");
     }
     const key = session.key && isActiveProtectionKey(session.key) ? session.key : null;
     if (modalOpening) {
+      if (action === "antinuke-numbers") {
+        const an = await getAntinukeSettings(session.guildId, true);
+        const modal = new ModalBuilder().setCustomId(protectionId(session, "antinuke-save-numbers")).setTitle("Anti-Nuke Limit Ayarları");
+        modal.addComponents(
+          modalRow(new TextInputBuilder().setCustomId("chLimit").setLabel("Kanal Silme Limiti (Adet)").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(3).setValue(String(an.channelDeleteLimit))),
+          modalRow(new TextInputBuilder().setCustomId("rLimit").setLabel("Rol Silme Limiti (Adet)").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(3).setValue(String(an.roleDeleteLimit))),
+          modalRow(new TextInputBuilder().setCustomId("bLimit").setLabel("Toplu Ban Limiti (Adet)").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(3).setValue(String(an.banLimit))),
+          modalRow(new TextInputBuilder().setCustomId("kLimit").setLabel("Toplu Kick Limiti (Adet)").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(3).setValue(String(an.kickLimit))),
+          modalRow(new TextInputBuilder().setCustomId("winSec").setLabel("Zaman Penceresi (Saniye)").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(3).setValue(String(an.windowSeconds)))
+        );
+        await interaction.showModal(modal);
+        return;
+      }
       if (!key || !session.editing || session.roleView) throw new Error("Önce bir sistemin ayarlarını açın.");
       const fields = numericFields(key, settings);
       if (!fields.length) throw new Error("Bu işlem için süre veya limit ayarı yok.");
@@ -432,6 +460,49 @@ export async function handleProtectionComponent(interaction: ProtectionComponent
         await interaction.followUp({ embeds: [protectionNotice(interaction.user, "Test bildirimi DM'ne gönderildi.", true)], flags: MessageFlags.Ephemeral });
       } else throw new Error("Geçersiz bildirim ayarı.");
     }
+    else if (session.key === "antinuke" || action?.startsWith("antinuke")) {
+      if (action === "antinuke-toggle" && interaction.isButton()) {
+        const an = await getAntinukeSettings(session.guildId, true);
+        await saveAntinukeSettings(session.guildId, { enabled: !an.enabled });
+      } else if (action === "antinuke-action" && interaction.isStringSelectMenu()) {
+        const newAction = interaction.values[0] as AntinukeAction;
+        await saveAntinukeSettings(session.guildId, { action: newAction });
+      } else if (action === "antinuke-revert" && interaction.isButton()) {
+        const an = await getAntinukeSettings(session.guildId, true);
+        await saveAntinukeSettings(session.guildId, { revertChanges: !an.revertChanges });
+      } else if (action === "antinuke-dm" && interaction.isButton()) {
+        const an = await getAntinukeSettings(session.guildId, true);
+        await saveAntinukeSettings(session.guildId, { dmAlerts: !an.dmAlerts });
+      } else if (action === "antinuke-wl-role" && interaction.isRoleSelectMenu()) {
+        const selected = [...new Set(interaction.values)];
+        const an = await getAntinukeSettings(session.guildId, true);
+        let next = [...an.whitelistRoleIds];
+        for (const id of selected) {
+          if (id === session.guildId) continue;
+          if (next.includes(id)) {
+            next = next.filter((r) => r !== id);
+          } else {
+            next.push(id);
+          }
+        }
+        await saveAntinukeSettings(session.guildId, { whitelistRoleIds: next });
+      } else if (action === "antinuke-save-numbers" && interaction.isModalSubmit()) {
+        const chLimit = Math.max(1, Math.min(50, parseInt(interaction.fields.getTextInputValue("chLimit")) || 3));
+        const rLimit = Math.max(1, Math.min(50, parseInt(interaction.fields.getTextInputValue("rLimit")) || 3));
+        const bLimit = Math.max(1, Math.min(50, parseInt(interaction.fields.getTextInputValue("bLimit")) || 3));
+        const kLimit = Math.max(1, Math.min(50, parseInt(interaction.fields.getTextInputValue("kLimit")) || 3));
+        const winSec = Math.max(1, Math.min(60, parseInt(interaction.fields.getTextInputValue("winSec")) || 10));
+        await saveAntinukeSettings(session.guildId, {
+          channelDeleteLimit: chLimit,
+          channelCreateLimit: chLimit,
+          roleDeleteLimit: rLimit,
+          roleCreateLimit: rLimit,
+          banLimit: bLimit,
+          kickLimit: kLimit,
+          windowSeconds: winSec
+        });
+      }
+    }
     else if (action === "options" && key && !session.roleView) session.editing = true;
     else if (action === "toggle" && key && !session.roleView) {
       const field = (key + "Enabled") as EnabledSetting;
@@ -499,16 +570,28 @@ export async function handleProtectionMessage(message: Message, _client: LexnayC
 
 async function processProtectionMessage(message: Message, edited: boolean): Promise<boolean> {
   if (message.webhookId) return handleWebhookProtectionMessage(message);
-  if (message.author.bot || isOwner(message.author.id)) return false;
+  if (isOwner(message.author.id)) return false;
+  const advanced = getAdvancedProtection(message.guild!.id);
+  if (message.author.bot) {
+    // Bots are scanned only when enabled, never for allowed bots, and never for replies to a user's command.
+    const interactionReply = (message as { interactionMetadata?: unknown }).interactionMetadata ?? message.interaction;
+    if (!advanced.bots.enabled || advanced.bots.allowedBotIds.includes(message.author.id) || interactionReply) return false;
+  }
   const settings = await getLinkProtectionSettings(message.guild!.id);
-  if (!activeKeys.some((key) => settings[(key + "Enabled") as EnabledSetting])) return false;
+  const profanity = getProfanitySettings(message.guild!.id);
+  if (!profanity.enabled && !activeKeys.some((key) => settings[(key + "Enabled") as EnabledSetting])) return false;
   // New messages carry member roles; edits can refer to a stale or swept member.
   const member = edited && Object.values(settings.roleExemptions).some((ids) => ids.length)
     ? await message.guild!.members.fetch({ user: message.author.id, force: true, cache: false }).catch(() => null)
     : message.member ?? await message.guild!.members.fetch(message.author.id).catch(() => null);
   const rules: MessageProtectionRule[] = [];
-  const eligible = (key: RoleExemptionKey) => settings[(key + "Enabled") as EnabledSetting] && !isMessageRuleBypassed(member, key, settings);
-  if (!eligible("spam")) spamBuckets.delete(`${message.guildId}:${message.channelId}:${message.author.id}`);
+  const botRules: readonly RoleExemptionKey[] = ["link", "spam", "mention", "everyone"]; // Bots are also checked for profanity below.
+  const eligible = (key: RoleExemptionKey) => (!message.author.bot || botRules.includes(key)) && settings[(key + "Enabled") as EnabledSetting] && !isMessageRuleBypassed(member, key, settings);
+  // Staff are exempt from normal limits but still answer to a much higher flood limit.
+  const staffFlood = !message.author.bot && !edited && advanced.staff.enabled && settings.spamEnabled && member !== null &&
+    member.id !== message.guild!.ownerId && !isOwner(member.id) && isProtectionBypassed(member) &&
+    !hasExemptRole(member, settings.guildId, settings.roleExemptions.spam ?? []);
+  if (!eligible("spam") && !staffFlood) spamBuckets.delete(`${message.guildId}:${message.channelId}:${message.author.id}`);
   if (!eligible("emoji")) emojiTracker.resetChannelMember(message.guild!.id, message.channelId, message.author.id);
   const everyone = eligible("everyone") ? detectEveryoneMention(message.content) : null;
   if (everyone) rules.push({ key: "everyone", reason: "Toplu Etiket",
@@ -521,6 +604,13 @@ async function processProtectionMessage(message: Message, edited: boolean): Prom
     const hit = recordSpamMessage(message, settings);
     if (hit.triggered) rules.push({ key: "spam", reason: "Spam Engel",
       warning: (deleted) => sendSpamWarning(message, settings, hit, deleted) });
+  }
+  if (staffFlood) {
+    const limit = (value: number) => Math.min(maxSpamMessageLimit, value * advanced.staff.multiplier);
+    const scaled = { ...settings, spamMessageLimit: limit(settings.spamMessageLimit), spamDuplicateLimit: limit(settings.spamDuplicateLimit) };
+    const hit = recordSpamMessage(message, scaled);
+    if (hit.triggered) rules.push({ key: "spam", reason: "Yetkili Flood", staff: true,
+      warning: (deleted) => sendSpamWarning(message, scaled, hit, deleted) });
   }
   if (eligible("mention") && countMentions(message) > settings.mentionLimit) rules.push({
     key: "mention", reason: "Mention Spam",
@@ -538,14 +628,49 @@ async function processProtectionMessage(message: Message, edited: boolean): Prom
         (settings.emojiWindowLimit ? "; " + settings.emojiWindowSeconds + " sn: " + hit.windowCount + "/" + settings.emojiWindowLimit : "") + ")",
       warning: (deleted) => sendEmojiWarning(message, settings, hit, deleted) });
   }
+  if (profanity.enabled && !isProfanityExempt(message, member, profanity) && findProfanity(message.content, profanity)) rules.push({
+    key: "profanity", reason: "Küfür Filtresi",
+    custom: {
+      actions: profanity.actions, timeoutSeconds: profanity.timeoutSeconds,
+      // Settings can change while the message is being handled, so the exemptions are checked again at the end.
+      stillApplies: (current) => { const latest = getProfanitySettings(message.guild!.id); return latest.enabled && !isProfanityExempt(message, current, latest); }
+    },
+    warning: (deleted) => sendProfanityWarning(message, deleted)
+  });
   if (!rules.length) return false;
   return applyMessageActions(message, rules, member, edited);
 }
 
-type MessageProtectionRule = { key: RoleExemptionKey; reason: string; warning: (deleted: DeletionResult) => Promise<void> };
+type MessageProtectionRule = {
+  key: RoleExemptionKey | "profanity"; reason: string; staff?: boolean;
+  /** Rules with their own settings (not stored with the link/spam/caps settings). */
+  custom?: { actions: readonly LinkProtectionAction[]; timeoutSeconds: number; stillApplies: (member: GuildMember | null) => boolean };
+  warning: (deleted: DeletionResult) => Promise<void>;
+};
+
+/** Staff (moderation permissions), exempt roles and exempt channels or categories are never filtered. */
+function isProfanityExempt(message: Message, member: GuildMember | null, settings: ProfanitySettings): boolean {
+  if (isOwner(message.author.id)) return true;
+  const channel = message.channel as { id: string; parentId?: string | null; parent?: { parentId?: string | null } | null };
+  const places = [channel.id, channel.parentId, channel.parent?.parentId].filter((id): id is string => Boolean(id));
+  if (places.some((id) => settings.exemptChannelIds.includes(id))) return true;
+  if (!member) return false;
+  if (settings.exemptRoleIds.some((id) => member.roles.cache.has(id))) return true;
+  return !member.user.bot && isProtectionBypassed(member);
+}
+
+async function sendProfanityWarning(message: Message, deleted: DeletionResult): Promise<void> {
+  const embed = new EmbedBuilder().setColor(0xe74c3c).setTitle(emojis.warning + " Uygunsuz Dil")
+    .setDescription(`${message.author}, bu sunucuda küfür ve hakaret içeren mesajlar yasaktır.`)
+    .addFields({ name: "Mesaj İşlemi", value: deletionText(deleted) })
+    .setFooter({ text: `${message.guild?.name ?? "Lexnay"} Koruma`, iconURL: message.author.displayAvatarURL({ size: 128 }) }).setTimestamp();
+  await sendProtectionWarning(message.channel, embed, message.guildId + ":" + message.channelId + ":" + message.author.id);
+}
 
 function isMessageRuleBypassed(member: GuildMember | null, key: RoleExemptionKey, settings: LinkProtectionSettings): boolean {
   if (!member) return false;
+  // Bots never inherit the permission-based staff bypass; only owners and role exemptions apply.
+  if (member.user.bot) return isOwner(member.id) || hasExemptRole(member, settings.guildId, settings.roleExemptions[key] ?? []);
   return (key === "everyone" ? isOwner(member.id) : isProtectionBypassed(member)) ||
     hasExemptRole(member, settings.guildId, settings.roleExemptions[key] ?? []);
 }
@@ -714,24 +839,32 @@ async function applyMessageActions(
   message: Message, rules: MessageProtectionRule[], initialMember: GuildMember | null, edited: boolean
 ): Promise<boolean> {
   let settings = await getLinkProtectionSettings(message.guild!.id);
-  const member = rules.some((rule) => settings.roleExemptions[rule.key]?.length)
+  const settingKey = (rule: MessageProtectionRule) => rule.key as RoleExemptionKey;
+  const member = rules.some((rule) => !rule.custom && settings.roleExemptions[settingKey(rule)]?.length)
     ? await message.guild!.members.fetch({ user: message.author.id, force: true, cache: false }).catch(() => null)
     : message.member ?? initialMember;
   settings = await getLinkProtectionSettings(message.guild!.id);
-  const applicable = rules.filter((rule) => settings[(rule.key + "Enabled") as EnabledSetting] && !isMessageRuleBypassed(member, rule.key, settings));
+  const advanced = getAdvancedProtection(message.guild!.id);
+  const staffStillApplies = (current: GuildMember | null, latest: LinkProtectionSettings) => advanced.staff.enabled && latest.spamEnabled && current !== null &&
+    !hasExemptRole(current, latest.guildId, latest.roleExemptions.spam ?? []);
+  const applies = (rule: MessageProtectionRule, current: GuildMember | null, latest: LinkProtectionSettings) => rule.custom
+    ? rule.custom.stillApplies(current)
+    : latest[(rule.key + "Enabled") as EnabledSetting] && (rule.staff ? staffStillApplies(current, latest) : !isMessageRuleBypassed(current, settingKey(rule), latest));
+  const applicable = rules.filter((rule) => applies(rule, member, settings));
   if (!applicable.length) return false;
-  const actions = uniqueActions(applicable.flatMap((rule) => settings[(rule.key + "Actions") as ActionSetting]));
+  const staffActions: LinkProtectionAction[] = ["delete", "timeout"];
+  const actions = uniqueActions(applicable.flatMap((rule) => rule.custom ? [...rule.custom.actions] : rule.staff ? staffActions : settings[(rule.key + "Actions") as ActionSetting]));
   const timeoutSeconds = async (current: GuildMember) => {
     const latest = await getLinkProtectionSettings(message.guild!.id);
     return Math.max(0, ...applicable
-      .filter((rule) => latest[(rule.key + "Enabled") as EnabledSetting] &&
-        latest[(rule.key + "Actions") as ActionSetting].includes("timeout") && !isMessageRuleBypassed(current, rule.key, latest))
-      .map((rule) => latest[(rule.key + "TimeoutSeconds") as NumericSetting]));
+      .filter((rule) => applies(rule, current, latest) && (rule.custom ? rule.custom.actions.includes("timeout") : rule.staff || latest[(rule.key + "Actions") as ActionSetting].includes("timeout")))
+      .map((rule) => rule.custom ? rule.custom.timeoutSeconds : rule.staff ? advanced.staff.timeoutSeconds : latest[(rule.key + "TimeoutSeconds") as NumericSetting]));
   };
   const reason = "Lexnay " + applicable.map((rule) => rule.reason).join(", ");
   const deleted = actions.includes("delete") ? await deleteProtectionMessage(message) : "skipped";
   if (actions.includes("timeout") && member) await applyProtectionTimeoutToMember(member, 0, reason, reason, timeoutSeconds);
-  const warning = applicable.find((rule) => settings[(rule.key + "Actions") as ActionSetting].includes("warn"))?.warning;
+  const warning = applicable.find((rule) => rule.custom ? rule.custom.actions.includes("warn") : !rule.staff && settings[(rule.key + "Actions") as ActionSetting].includes("warn"))?.warning
+    ?? applicable.find((rule) => rule.staff)?.warning;
   if (warning) await warning(deleted);
   await logMessageProtection(message, reason, actions, deleted);
   for (const rule of applicable) await recordHealthEvent(message.guild!.id, "protection", rule.key, {
@@ -739,6 +872,10 @@ async function applyMessageActions(
     channelId: message.channelId,
     metadata: { edited, deleted, actions: actions.join(","), reason: rule.reason }
   });
+  await applyViolationConsequences({
+    guild: message.guild!, member, userId: message.author.id, isBot: message.author.bot,
+    reason, actions, ruleKeys: applicable.map((rule) => rule.key), channelId: message.channelId
+  }).catch((error) => logger.error("Koruma ceza basamağı uygulanamadı.", error));
   return true;
 }
 
@@ -785,7 +922,7 @@ function protectionButtons(buttons: Record<string, unknown>[]): Record<string, u
 function protectionSystemMenu(session: ProtectionSession): Record<string, unknown> {
   return { type: 1, components: [{ type: 3, custom_id: protectionId(session, "select"), placeholder: "Koruma sistemi seç",
     min_values: 1, max_values: 1, options: protectionItems.map((item) => ({
-      label: item.title + (!isActiveProtectionKey(item.key) && item.key !== "log" && item.key !== "manager-alert" ? " (Yakında)" : ""),
+      label: item.title + (!isActiveProtectionKey(item.key) && item.key !== "log" && item.key !== "manager-alert" && item.key !== "antinuke" ? " (Yakında)" : ""),
       value: item.key, description: item.summary, default: item.key === session.key,
       emoji: protectionMenuEmoji(item.key)
     })) }] };
@@ -924,9 +1061,105 @@ async function renderProtectionPanel(guild: Guild, user: User, session: Protecti
         settings.managerAlertsEnabled ? ButtonStyle.Success : ButtonStyle.Secondary),
       protectionButton(session, "alert-test", "Test DM", emojiler.common.message)
     ]));
+  } else if (session.key === "antinuke") {
+    const an = await getAntinukeSettings(guild.id);
+    const enabled = an.enabled;
+    embed = new EmbedBuilder()
+      .setColor(enabled ? 0x2ecc71 : 0xe74c3c)
+      .setTitle(`${emojis.shield} Anti-Nuke • Sunucu Baskını & Yetkili Koruması`)
+      .setDescription(
+        `${statusEmoji(enabled)} **Durum: ${enabled ? "Aktif (Sunucu Koruma Altında)" : "Kapalı (Devre Dışı)"}**\n` +
+        `Sunucuyu sabote etmeye veya yetkilerini kötüye kullanmaya kalkan rogue yetkililer, bot saldırıları ve yetki yükseltmeleri anında tespit edilip engellenir.`
+      )
+      .addFields(
+        {
+          name: "⚔️ Uygulanacak Ceza",
+          value: `**${antinukeActionDisplayName(an.action)}**`,
+          inline: true
+        },
+        {
+          name: "⏱️ Kayan Zaman Penceresi",
+          value: `\`${an.windowSeconds} saniye\``,
+          inline: true
+        },
+        {
+          name: "🔄 Geri Alma (Revert)",
+          value: an.revertChanges ? "✅ Açık (Botu at / yetkiyi çek)" : "❌ Kapalı",
+          inline: true
+        },
+        {
+          name: "📊 Eşik & Limit Ayarları",
+          value: [
+            `• **Kanal Silme:** ${an.channelDeleteLimit} kanal / ${an.windowSeconds}sn`,
+            `• **Kanal Açma:** ${an.channelCreateLimit} kanal / ${an.windowSeconds}sn`,
+            `• **Rol Silme:** ${an.roleDeleteLimit} rol / ${an.windowSeconds}sn`,
+            `• **Rol Açma:** ${an.roleCreateLimit} rol / ${an.windowSeconds}sn`,
+            `• **Tehlikeli Yetki Açma:** ${an.roleUpdateProtect ? "✅ Engellenir" : "❌ Kapalı"}`,
+            `• **Toplu Ban:** ${an.banLimit} ban / ${an.windowSeconds}sn`,
+            `• **Toplu Kick:** ${an.kickLimit} kick / ${an.windowSeconds}sn`,
+            `• **İzinsiz Bot Ekleme:** ${an.botAddProtect ? "✅ Engellenir (Otomatik Ban)" : "❌ Kapalı"}`,
+            `• **Webhook Saldırısı:** ${an.webhookLimit} webhook / ${an.windowSeconds}sn`
+          ].join("\n"),
+          inline: false
+        },
+        {
+          name: "🛡️ Güvenli Liste (Whitelist)",
+          value:
+            `• **Muaf Kullanıcılar (${an.whitelistUserIds.length}):** ${an.whitelistUserIds.length > 0 ? an.whitelistUserIds.map((id) => `<@${id}>`).join(" ") : "*Tanımlı kullanıcı yok*"}\n` +
+            `• **Muaf Roller (${an.whitelistRoleIds.length}):** ${an.whitelistRoleIds.length > 0 ? an.whitelistRoleIds.map((id) => `<@&${id}>`).join(" ") : "*Tanımlı rol yok*"}\n` +
+            `-# Sunucu sahibi ve bot sahipleri her zaman tam muaftır.`,
+          inline: false
+        },
+        {
+          name: "🚨 Güvenlik İstatistikleri",
+          value:
+            `• **Toplam Engellenen İhlal:** **${an.incidentCount}** adet\n` +
+            `• **Son İhlal:** ${an.lastIncidentAt ? `<t:${Math.floor(an.lastIncidentAt.getTime() / 1000)}:R> (${an.lastIncidentType ?? ""})` : "*Henüz ihlal yok*"}`,
+          inline: false
+        }
+      );
+
+    rows.push({
+      type: 1,
+      components: [
+        {
+          type: 3,
+          custom_id: protectionId(session, "antinuke-action"),
+          placeholder: "Uygulanacak ceza türünü seçin",
+          options: [
+            { label: "Rolleri Alma (Yetki Sıfırlama)", value: "roles_remove", default: an.action === "roles_remove", description: "Saldırgan yetkilinin tüm yönetici ve yetkili rollerini sıfırlar" },
+            { label: "Karantina (Jail)", value: "quarantine", default: an.action === "quarantine", description: "Tüm rollerini alıp karantinaya hapseder" },
+            { label: "Kalıcı Yasaklama (Ban)", value: "ban", default: an.action === "ban", description: "Sunucudan kalıcı olarak banlar ve mesajlarını siler" },
+            { label: "Sunucudan Atma (Kick)", value: "kick", default: an.action === "kick", description: "Sunucudan atar" }
+          ]
+        }
+      ]
+    });
+
+    rows.push(
+      protectionButtons([
+        protectionButton(session, "antinuke-toggle", enabled ? "Devre Dışı Bırak" : "Sistemi Aç", enabled ? emojiler.common.deny : emojiler.common.active, enabled ? ButtonStyle.Danger : ButtonStyle.Success),
+        protectionButton(session, "antinuke-numbers", "Limitleri Ayarla", emojiler.moderation.edit, ButtonStyle.Primary),
+        protectionButton(session, "antinuke-revert", an.revertChanges ? "Geri Alma: Açık" : "Geri Alma: Kapalı", emojiler.common.refresh, an.revertChanges ? ButtonStyle.Success : ButtonStyle.Secondary),
+        protectionButton(session, "antinuke-dm", an.dmAlerts ? "Yönetici DM: Açık" : "Yönetici DM: Kapalı", emojiler.common.message, an.dmAlerts ? ButtonStyle.Success : ButtonStyle.Secondary)
+      ])
+    );
+
+    rows.push({
+      type: 1,
+      components: [
+        {
+          type: 6,
+          custom_id: protectionId(session, "antinuke-wl-role"),
+          placeholder: "Whitelist'e rol ekle veya çıkar...",
+          min_values: 0,
+          max_values: 10
+        }
+      ]
+    });
   } else if (session.key) {
     embed = buildProtectionDetailEmbed(protectionItems.find((item) => item.key === session.key)!, guild.name, user.username, avatar);
-  } else embed = await buildProtectionOverviewEmbed(guild.name, user.username, avatar, settings);
+  } else embed = await buildProtectionOverviewEmbed(guild.id, guild.name, user.username, avatar, settings);
   if (!key) rows.push(protectionButtons([
     protectionButton(session, "refresh", "Yenile", emojiler.common.refresh),
     protectionButton(session, session.help || session.key ? "back" : "help", session.help || session.key ? "Geri" : "Yardım", emojiler.common.list)
@@ -1151,9 +1384,10 @@ export async function saveLinkProtectionSettings(settings: LinkProtectionSetting
 }
 
 async function buildProtectionOverviewEmbed(
-  guildName: string, requesterName: string, requesterAvatarUrl: string, settings: LinkProtectionSettings | null
+  guildId: string, guildName: string, requesterName: string, requesterAvatarUrl: string, settings: LinkProtectionSettings | null
 ): Promise<EmbedBuilder> {
   const logs = settings ? await getGuildLogSettings(settings.guildId) : null;
+  const antinuke = settings ? await getAntinukeSettings(settings.guildId) : null;
   const enabled = activeKeys.filter((key) => settings?.[(key + "Enabled") as EnabledSetting]).length;
   const details: Record<ActiveProtectionKey, string> = {
     link: formatLinkMode(settings?.linkMode ?? "all"),
@@ -1164,15 +1398,31 @@ async function buildProtectionOverviewEmbed(
     webhook: formatWebhookMode(settings?.webhookMode ?? "strict"),
     everyone: "Webhook dahil"
   };
+  const line = (key: ActiveProtectionKey) => {
+    const on = Boolean(settings?.[(key + "Enabled") as EnabledSetting]);
+    return statusEmoji(on) + " **" + protectionItems.find((item) => item.key === key)!.title + "** — " + (on ? details[key] : "Kapalı · " + details[key]);
+  };
+  const advanced = getAdvancedProtection(guildId);
+  const raidOn = advanced.raid.enabled, escalationOn = advanced.escalation.enabled, botsOn = advanced.bots.enabled, staffOn = advanced.staff.enabled;
+  const profanitySettings = getProfanitySettings(guildId), profanityOn = profanitySettings.enabled;
+  const advancedLines = [
+    statusEmoji(raidOn) + " **Raid Koruması** — " + (raidOn ? advanced.raid.windowSeconds + " sn / " + advanced.raid.joinLimit + " katılım → jail" : "Kapalı"),
+    statusEmoji(escalationOn) + " **Kademeli Ceza** — " + (escalationOn ? advanced.escalation.steps.length + " basamak" : "Kapalı"),
+    statusEmoji(botsOn) + " **Bot Taraması** — " + (botsOn ? advanced.bots.allowedBotIds.length + " izinli bot" : "Kapalı"),
+    statusEmoji(staffOn) + " **Yetkili Flood Sınırı** — " + (staffOn ? advanced.staff.multiplier + "× spam limiti" : "Kapalı"),
+    statusEmoji(profanityOn) + " **Küfür Filtresi** — " + (profanityOn ? (profanitySettings.words.length + " özel kelime") + (profanitySettings.useBuiltin ? " + hazır liste" : "") : "Kapalı"),
+    "*Ayarlar için* `/koruma-gelismis` · `/kufur`"
+  ];
   return new EmbedBuilder().setColor(0x5865f2).setTitle(emojis.shield + " Koruma Sistemleri")
-    .setDescription("**" + enabled + " / " + activeKeys.length + " koruma aktif**")
-    .addFields(...activeKeys.map((key) => ({
-      name: protectionEmoji(key) + " " + protectionItems.find((item) => item.key === key)!.title,
-      value: statusEmoji(Boolean(settings?.[(key + "Enabled") as EnabledSetting])) + " " +
-        (settings?.[(key + "Enabled") as EnabledSetting] ? "Aktif" : "Kapalı") + "\n" + details[key], inline: true
-    })), { name: emojis.list + " Log Kanalı", value: logs ? logChannelSummary(logs) : "Ayarlanmamış" },
-    { name: emojis.warning + " Yönetici Bildirim", value: statusEmoji(Boolean(settings?.managerAlertsEnabled)) + " " + (settings?.managerAlertsEnabled ? "Aktif • Yönetici DM'leri" : "Kapalı"), inline: true },
-    { name: emojis.shield + " Anti-Nuke", value: "Planlandı • Sonraki aşama", inline: true })
+    .setDescription("**" + enabled + " / " + activeKeys.length + " koruma aktif**\nDetay ve ayar için aşağıdaki menüden bir sistem seçin.")
+    .addFields(
+      { name: emojis.message + " Mesaj Filtreleri", value: (["link", "spam", "caps", "emoji", "mention"] as const).map(line).join("\n") },
+      { name: emojis.warning + " Etiket ve Webhook", value: (["everyone", "webhook"] as const).map(line).join("\n") },
+      { name: emojis.shield + " Anti-Nuke", value: statusEmoji(Boolean(antinuke?.enabled)) + " " + (antinuke?.enabled ? "Aktif\n" + antinukeActionDisplayName(antinuke.action) : "Kapalı"), inline: true },
+      { name: emojis.warning + " Yönetici Bildirim", value: statusEmoji(Boolean(settings?.managerAlertsEnabled)) + " " + (settings?.managerAlertsEnabled ? "Aktif\nYönetici DM'leri" : "Kapalı"), inline: true },
+      { name: emojis.list + " Log Kanalı", value: logs ? logChannelSummary(logs) : "Ayarlanmamış", inline: true },
+      { name: emojis.system + " Gelişmiş Koruma", value: advancedLines.join("\n") }
+    )
     .setFooter({ text: guildName.slice(0, 100) + " • " + requesterName, iconURL: requesterAvatarUrl }).setTimestamp();
 }
 

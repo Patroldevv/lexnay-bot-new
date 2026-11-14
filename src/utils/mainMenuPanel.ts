@@ -1,3 +1,5 @@
+import { inviteUrl as buildInviteUrl } from "./invite.js";
+import { showHelpPanel } from "./helpPanel.js";
 import os from "node:os";
 import { getHeapStatistics } from "node:v8";
 import {
@@ -90,7 +92,7 @@ export async function buildMainMenuMessage(
 async function buildBotStatsMessage(client: LexnayClient, ownerId: string): Promise<MainMenuMessagePayload> {
   const stats = await collectBotStats(client);
   const avatarUrl = client.user?.displayAvatarURL({ size: 256 }) ?? undefined;
-  const inviteUrl = `https://discord.com/oauth2/authorize?client_id=${config.clientId}&permissions=8&scope=bot%20applications.commands`;
+  const inviteUrl = buildInviteUrl();
   const statusEmoji = statusEmojiFor(stats.status);
   const ownerText = await formatOwners(client);
   const requesterAvatarUrl = await userAvatarUrl(client, ownerId);
@@ -423,6 +425,7 @@ export async function handleMainMenuComponent(
       return;
     }
 
+    if (page === "help") { await showHelpPanel(interaction, client); return; }
     const payload = await buildMainMenuMessage(client, page, interaction.user.id, interaction.guild?.shardId);
     await interaction.update({
       embeds: payload.embeds ?? [],
@@ -437,6 +440,7 @@ export async function handleMainMenuComponent(
   }
 
   if (action.action === "refresh" && action.page) {
+    if (action.page === "help") { await showHelpPanel(interaction, client); return; }
     const payload = await buildMainMenuMessage(client, action.page, interaction.user.id, interaction.guild?.shardId);
     await interaction.update({
       embeds: payload.embeds ?? [],

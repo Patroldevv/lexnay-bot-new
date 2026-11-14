@@ -1,27 +1,146 @@
 # Tamamlanan Sistemler
 
-## 3 Kasım 2026 Seçmeli Ceza Kategorileri & Otomatik Katlanan Ceza Zinciri Sistemi
+## 7 Kasım 2026 Oto-Cevap & Özel Tetikleyiciler (SİSTEM 15)
 
-- [x] `/ceza-kategori` slash ve `ceza-kategori`, `cezakategori`, `kategori-ayar`, `ceza-zinciri`, `cezazinciri` prefix komutları oluşturuldu.
-- [x] `/ceza-uygula` slash ve `ceza-uygula`, `cezauygula`, `cezalandır`, `cezalandir`, `inflict`, `punish`, `ceza-kes` prefix komutları oluşturuldu.
-- [x] Components V2 Ceza Kategori Yönetim Paneli:
-  - Sunucuya özel tanımlı kategorileri, durumlarını ve ceza zinciri adımlarını listeler.
-  - `Varsayılanları Yükle` butonu ile 5 standart hazır şablonu (Reklam, Küfür, Spam, Troll, Dini-Milli) tek tıkla yükler.
-  - `Zorunluluğu Aç / Kapat` butonu ile ceza verirken kategori seçimini zorunlu veya serbest kılar.
-  - `Yenile` ve sayfalı navigasyon butonları (`src/emojiler.ts` Discord ikonları).
-- [x] Gelişmiş Ceza Zinciri (Escalation Ladder) Motoru (`src/utils/punishmentCategories.ts`):
-  - Esnek metin ve süre parser'ı (`warn, timeout:10dk, timeout:1st, ban`, vb.).
-  - Kullanıcının sunucudaki o kategorideki aktif/kaldırılmamış önceki ihlal sayısını dinamik hesaplama.
-  - Sıradaki yaptırımı (`warn`, `timeout`, `mute`, `kick`, `jail`, `tempban`, `ban`) ve süresini otomatik belirleme.
-  - Zincirin son adımını aşan tekrarlarda en üst yaptırımı güvenle sabitleme.
-- [x] Components V2 Canlı Önizlemeli Kategori Seçim Menüsü:
-  - `/ceza-uygula` komutunda kategori girilmezse yetkiliye hedefin o kategorideki mevcut ihlal sayısını ve alacağı sıradaki yaptırımı canlı gösteren interaktif String Select Menu açılır.
-- [x] Ceza İnfaz Onay Paneli ve Güvenlik:
-  - Hedef kullanıcı, kategori adı, kaçıncı ihlal olduğu, otomatik belirlenen ceza ve ek sebep bilgisiyle onay paneli.
-  - Yetki kontrolü (`ModerateMembers`, `Administrator` veya moderatör rolleri), sunucu sahibi/bot koruması ve rol hiyerarşisi denetimi.
-  - Ceza onaylandığında infaz edilir, DM bildirimi iletilir, `moderation_cases` metadata'sına (`categoryId`, `categoryName`, `infractionCount`, `ladderStep`) işlenir ve global moderasyon loguna yazılır.
-- [x] `/ceza-bilgi` ve `/mod-sicil` panellerine kategori ve ihlal sayısı rozeti (`● Kategori: Reklam ve Tanıtım (2. İhlal)`) entegre edildi.
-- [x] 5 otomatik test (`tests/punishmentCategories.test.mjs`), `npm run typecheck` ve `npm run build` hatasız başarılı (Toplam test sayısı: 221/221).
+- [x] **Components V2 Master Yönetim Paneli:**
+  - `!oto-cevap` (veya `l!oto-cevap`, `/oto-cevap`) yazıldığı an sunucu yetkililerine özel Components V2 kontrol merkezi açılır.
+  - Sistem Aç/Kapat toggle butonu, toplam/aktif oto-cevap sayaçları, cooldown ve varsayılan mod göstergeleri.
+- [x] **Modal Form İle Yanıt Ekleme ve Düzenleme:**
+  - `[➕ Oto-Cevap Ekle]` butonu Modal form (`TextInputBuilder`) açarak tetikleyici, yanıt, eşleşme türü ve seçenekleri alır.
+  - Seçilen oto-cevap için `[✏️ Düzenle]` butonu mevcut verileri dolu formla getirerek anında güncelleme sağlar.
+- [x] **4 Gelişmiş Eşleşme Türü:**
+  - Tam Eşleşme (`exact`): Birebir aynı mesajlarda tetiklenir (Türkçe büyük/küçük harf duyarsız veya duyarlı).
+  - İçerir (`contains`): Mesajın herhangi bir yerinde tetikleyici kelime/cümle geçtiğinde çalışır.
+  - İle Başlar (`startsWith`): Mesaj tetikleyici ile başlıyorsa çalışır.
+  - İle Biter (`endsWith`): Mesaj tetikleyici ile sonlanıyorsa çalışır.
+- [x] **Dinamik Değişken (Placeholder) Motoru:**
+  - `{user}` / `{user.mention}` (kullanıcı etiketi), `{user.name}`, `{user.id}`.
+  - `{guild.name}` (sunucu adı), `{guild.memberCount}` (üye sayısı).
+  - `{channel}` (kanal etiketi), `{prefix}` (bot prefixi).
+- [x] **Esnek Yanıt ve Temizlik Modları:**
+  - Mesaja Yanıt (`reply`): Doğrudan mesaja yanıt verir.
+  - Kanala Gönder (`send`): Normal bağımsız mesaj atar.
+  - Özel Mesaj (`dm`): Kullanıcının DM kutusuna iletir (DM kapalıysa kanala güvenli geri dönüş yapar).
+  - Tetikleyici Mesajı Silme (`deleteTrigger`): Tetikleyiciyi algılayınca kullanıcının mesajını anında siler.
+- [x] **Performans ve Koruma:**
+  - $O(1)$ bellek içi önbellekleme (`guildRespondersCache`) ile veritabanına sıfır yük.
+  - Spam & Cooldown koruması: Kullanıcı ve tetikleyici bazlı bekleme süresi filtresi.
+  - Bot mesajı, webhook ve komut mesajlarını otomatik filtreleme.
+  - Muaf kanal ve muaf rol filtreleme desteği.
+- [x] **Hibrit Komut Desteği:**
+  - `!oto-cevap` / `/oto-cevap`
+  - `!oto-cevap ekle <tetikleyici> | <yanıt>`
+  - `!oto-cevap sil <hedef>`
+  - `!oto-cevap liste`
+  - `!oto-cevap aç` / `!oto-cevap kapat`
+- [x] **Test & Derleme:** `tests/autoResponder.test.mjs` (8/8 test), `329/329` projenin tüm testleri sıfır hatayla geçti; `npm run typecheck` ve `npm run build` temiz.
+
+## 6 Kasım 2026 Destek & Bilet Sistemi (SİSTEM 11)
+
+- [x] Gelişmiş Destek & Bilet Sistemi Tamamlandı:
+  - `/destek` slash komutu ve `destek`, `ticket`, `bilet`, `talep` prefix komut seti:
+    - Alt komutlar: `panel [kanal]`, `ayarlar`, `kapat [sebep]`, `kategori-ekle`, `kategori-sil`, `kategori-liste`, `üstlen`, `bırak`, `kilitle`, `aç`, `ekle <@üye>`, `çıkar <@üye>`, `öncelik <seviye>`, `transcript`, `karaliste-ekle`, `karaliste-çıkar`, `istatistik`.
+  - **Dinamik Çoklu Kategori & Bağımsız Discord Kategori Kanalları:**
+    - Her departman için bağımsız Discord Üst Kategori ID'si (`parentCategoryId`) bağlama desteği.
+    - Master Dashboard üzerinden `[📁 Kategori ID Bağla]` butonu ile canlı ID girişi veya kaldırma.
+    - Yeni departman ekleme modalında (`cat_parent_id`) opsiyonel Discord Kategori ID girişi.
+    - `/destek kategori-bağla` ve `l!destek kategori-bağla <departman_id> <kategori_id>` hibrit komutları.
+    - Departmanlara özel roller, Discord üst kategorileri (Parent Categories) ve form modalları (`modalPrompt`).
+    - Varsayılan 4 departman: Genel Destek, Şikayet & Bildirim, Yetkili Başvurusu, Satın Alım / VIP.
+  - **Components V2 İnteraktif Arayüzler:**
+    - Ana açılış paneli (`buildTicketOpenPanel`) Container Type 17 kartı ve StringSelectMenu departman seçici.
+    - Bilet içi karşılama kartı (`buildTicketWelcomeCard`) dinamik durum etiketleri (Boşta, Üstlenen, Kilitli), öncelik rozetleri ve aksiyon butonları: `[Bileti Üstlen/Bırak]`, `[Kilitle/Aç]`, `[Üye Yönet]`, `[Transcript]`, `[Bileti Kapat]`.
+    - Çift aşamalı kapatma onay kartı (`buildCloseConfirmationCard`): `Evet Kapat`, `Sebep Belirt` (Modal) ve `İptal`.
+    - DM 5 Yıldızlı Memnuniyet Anketi (`buildFeedbackSurveyCard`): Bilet kapandığında kullanıcıya DM ile ⭐ değerlendirme anketi.
+  - **Tek Panelden Merkezi Yönetim (All-in-One Master Dashboard - `showTicketMasterPanel`):**
+    - `l!destek` veya `/destek` yazıldığı an tüm sistemi tek ekrandan yöneten Components V2 kontrol merkezi açılır.
+    - **Açılış Paneli Kurulumu:** `ChannelSelectMenu` ile metin kanalı seçilerek tek tıkla bilet açılış kartı gönderilir/sabitlenir.
+    - **Departman Yönetimi Sekmesi:** Departmanları listeleme, modal ile anında yeni kategori ekleme (`cat-add-modal`) ve seçim menüsüyle departman silme (`cat-delete-select`).
+    - **Karaliste (Blacklist) Sekmesi:** Engelli üyeleri inceleme, modal ile üye engelleme (`bl-add-modal`) ve menüden tek tıkla engel kaldırma (`bl-remove-select`).
+    - **Yetkili & Log Seçicileri:** `RoleSelectMenu` ile yetkili rollerini, `ChannelSelectMenu` ile log kanalını panelden seçip anında kaydetme.
+    - **Sayısal Ayar Modalı:** Bilet limiti (1-5) ve kanal isim formatı (`talep-{number}`) modal üzerinden anında güncellenir.
+    - **Detaylı Analitik Sekmesi:** Toplam açılan, aktif, kapatılan biletler, kullanıcı geri bildirimleri ve 5 yıldız memnuniyet dağılımı.
+    - 1.000 mesaja kadar sayfalı güvenli mesaj çekimi (`fetchTicketMessages`).
+    - Discord Dark Mode temalı HTML transcript derleyicisi (avatarlar, ekler, lazy-loading, Discord embedleri, tam XSS sanitizasyonu) ve TXT dökümü.
+    - Log kanalına ve bilet sahibine DM ile iletim.
+  - **Dayanıklılık & Arka Plan Korumaları:**
+    - In-memory `ticketCreationLocks` ve `closingTickets` ile yarış durumu (race condition) ve çift tıklama önleme.
+    - Discord 50 kategori kanal sınırında otomatik taşma koruması (auto-failover).
+    - Manuel silinen bilet kanalları için `channelDelete` kurtarma kancası (kullanıcının hakkı kilitli kalmaz).
+    - Kapalı DM'lerde sessiz loglama ve çökme koruması.
+  - **Gelişmiş Kapatma & Arşivleme Yaşam Döngüsü (Staff Closed Control Panel):**
+    - Bilet kapatıldığında kanal artık anında silinmez.
+    - Talep sahibinin ve davet edilen diğer üyelerin kanal erişimi (`ViewChannel: false`, `SendMessages: false`) anında iptal edilir ve kanal adı `kapalı-0001` olarak güncellenir.
+    - Kanala yetkililere özel **Bilet Kapatıldı & Kontrol Paneli** gönderilir:
+      - `[🔓 Bileti Yeniden Aç]` butonu (`lexnay-tk:reopen`): Talep sahibinin erişimini geri yükler, kanal adını eski haline getirir ve bileti tekrar açar.
+      - `[📑 Transcript İndir]` butonu (`lexnay-tk:transcript`): Anlık HTML ve TXT dökümünü kanala iletir.
+      - `[🗑️ Logla & Sil]` butonu (`lexnay-tk:delete-confirm`): Son konuşmaları log kanalına arşivleyip 5 saniyelik geri sayımla kanalı kalıcı olarak siler.
+    - `/destek sil`, `l!destek sil`, `/destek aç` ve `l!destek aç` komutları kapatılmış kanalları yönetmek üzere entegre edildi.
+  - **Canlı Yetkili Memnuniyet Logu & Performans Karnesi (Staff Feedback & Leaderboard):**
+    - Kullanıcı bilet kapandığında 1-5 ⭐ arası puan verdiğinde, sonuç anında sunucunun **Log Kanalına** renk kodlu (yeşil/sarı/kırmızı) şık bir Embed ile canlı düşer (`⭐ Yeni Destek Değerlendirmesi`).
+    - Hangi kullanıcının hangi yetkiliye kaç puan verdiği, bilet numarası, departmanı ve zamanı anlık olarak loglanır.
+    - Yetkili ataması (`claimedByUserId` veya `closedByUserId`) otomatik algılanarak yetkili profiline işlenir.
+    - **Yetkili Karnesi & Sıralama:**
+      - `/destek istatistik yetkili:@üye` veya `l!destek istatistik @üye` ile o yetkilinin ortalama puanı, ilgilendiği toplam bilet, 5-1 yıldız dağılımı ve aldığı son yorumlar listelenir.
+      - Genel istatistiklerde ve Master Panel İstatistik sekmesinde en yüksek puanlı yetkililer (🥇, 🥈, 🥉) ve son değerlendirmeler canlı listelenir.
+  - **Evrensel DM İletim Mimarisi (DM Transcript & Yıldız Anketi Onarımı):**
+    - Discord DM'lerinde Type 17 Components V2 (Container) desteklenmediği için DM gönderimi evrensel `EmbedBuilder` + standart `ActionRowBuilder<ButtonBuilder>` (1-5 ⭐) mimarisine uyarlandı.
+    - Kullanıcının DM'sine HTML & TXT konuşma geçmişi ve etkileşimli değerlendirme butonları sorunsuz şekilde iletilir.
+    - Hata loglaması şeffaflaştırıldı: Yalnızca Discord 50007 (kullanıcı DM'si gerçekten kapalı) hatası durumunda DM kapalı bilgisi verilir; diğer durumlarda gerçek API hata kodu loglanır.
+
+## 6 Kasım 2026 Anti-Nuke & Sunucu Baskını Koruması (SİSTEM 4)
+
+- [x] `/honeypot` slash komutu ve `honeypot`, `tuzak-kanal`, `tuzakkanal`, `bal-kupu`, `balkupu` prefix komutları oluşturuldu:
+  - Alt komutlar: `panel`, `kur [isim] [ceza]`, `ceza <tür>`, `durum <aktif>`, `kart-yenile`, `sıfırla`.
+  - Prefix komut desteği: `l!honeypot [panel | kur | ceza <ban/kick/jail/timeout> | aç/kapat | yenile | sıfırla]`.
+- [x] Components V2 AI Destekli HoneyPot Uyarı Kartı (`buildHoneypotWarningPayload`):
+  - Referans görsel tasarımıyla birebir uyumlu Type 17 Container.
+  - Başlık: `🤖 HONEYPOT AI - BURAYA MESAJ GÖNDERMEYİN`.
+  - Açıklama metni: AI destekli koruma, botlar ve çalınmış hesap uyarısı, belirlenen ceza vurgusu (`SUNUCUDAN YASAKLANMAK / ATILMAK`).
+  - Bot thumbnail/avatarı ve canlı sayaç butonları (`Kicks: X` / `Bans: X`, `🤖 AI: Aktif`, `Toplam: X`).
+- [x] Otomatik Tuzak Kanalı Kurulumu (`setupHoneypotChannel`):
+  - Tek tıkla veya komutla `#🍯・honeypot` kanalını oluşturur.
+  - İzinleri otomatik ayarlar: `@everyone` kanalı görür ve yazar, tepki/thread açamaz. Bot tam yetkili olur.
+  - Uyarı kartını kanala gönderir ve veritabanına mesaj ID'sini sabitler.
+- [x] HoneyPot Dinleme ve İnfaz Motoru (`handleHoneypotMessage`):
+  - Bellek içi $O(1)$ kanal ID önbelleklemesi (`honeypotChannelCache`) ile normal sohbet kanallarına sıfır gecikme/sıfır veritabanı yükü.
+  - Muafiyet filtreleri: Bot Sahibi (`isOwner`), Sunucu Sahibi, `Administrator`, `ManageGuild` yetkilileri ve `exemptRoleIds` muaf roller tuzağa düşmez.
+  - Tetiklenme anında mesaj derhal silinir (`deleteMessage`).
+  - Ayarlı yaptırım uygulanır: `ban`, `kick`, `jail` (Lexnay jail servisi) veya `timeout`.
+  - Hedef kullanıcıya DM ile güvenlik uyarısı ve gerekçe iletilir.
+  - Moderasyon siciline (`moderation_cases` ve `moderation_case_logs`) HoneyPot metadata'sı ile ceza kaydı yazılır.
+  - Bot sahibi global moderasyon log kanalına olay iletilir.
+  - Tuzak kanalındaki uyarı kartı ve istatistik butonları arka planda canlı güncellenir.
+- [x] Components V2 HoneyPot Yönetim Paneli (`honeypotPanel.ts`):
+  - Sunucu yöneticileri için interaktif dashboard: Durum, tuzak kanalı, aktif ceza, yakalanan istatistikleri, son tetiklenme zamanı ve muaf roller.
+  - Butonlar: `Sistemi Aç/Kapat`, `Otomatik Kanal Kur`, `Tuzak Kartını Yenile`, `Ceza: Ban/Kick/Jail/Timeout`, `Mesaj Sil Aç/Kapat`, `DM Bildiri Aç/Kapat`, `İstatistikleri Sıfırla`, `Tuzak Kanalını Kaldır`, `Yenile`.
+- [x] 6 otomatik birim ve entegrasyon testi (`tests/honeypot.test.mjs`), `npm run typecheck`, `npm run build` ve tüm test süiti (228/228 test) %100 başarıyla geçti.
+
+## 4 Kasım 2026 Seçmeli Ceza Kategorileri & Otomatik Katlanan Ceza Zinciri Sistemi (Geliştirilmiş Sürüm)
+
+- [x] `/ceza-kategori` slash ve `ceza-kategori`, `cezakategori`, `kategori-ayar`, `ceza-zinciri`, `cezazinciri` prefix komutları geliştirildi:
+  - Alt komutlar: `panel`, `varsayılan-yükle [şablon]`, `detay <id>`, `zorunlu <durum>`, `ekle <id> <isim> <zincir>`, `düzenle <id> [isim] [zincir]`, `sil <id>`, `sıfırla`.
+  - Slash komutlarında `id` seçenekleri için anlık kategori arama destekli Discord Autocomplete entegrasyonu.
+  - Prefix komutlarında tam fonksiyonel alt parametreler (`varsayılan [standart|katı|hafif]`, `detay <id>`, `düzenle <id> ...`, `sıfırla`, `sil <id>`).
+- [x] `/ceza-uygula` slash ve `ceza-uygula`, `cezauygula`, `cezalandır`, `cezalandir`, `inflict`, `punish`, `ceza-kes` prefix komutları:
+  - `kategori` parametresinde Discord Autocomplete desteği ile yetkili yazarken canlı kategori listesi ve arama.
+- [x] Genişletilmiş Kategori Havuzu & Süre Optimizasyonları:
+  - **Spam ve Flood:** 2. basamak timeout süresi kullanıcının talebine uygun olarak **10 dakika** olarak ayarlandı (önceki 15dk optimize edildi).
+  - Toplam 11 kapsamlı varsayılan kategori: `spam` (Spam ve Flood), `kufur` (Küfür ve Hakaret), `reklam` (Reklam ve Tanıtım), `troll` (Troll ve Kışkırtma), `nsfw` (NSFW İçerik), `saygisizlik` (Yetkiliye Saygısızlık), `dini-milli` (Dini/Milli Değerler), `doxxing` (Tehdit/Doxxing), `ses-troll` (Ses Kanalı Troll & Soundpad), `hile-bot` (Hile/Selfbot), `etiket-spam` (Rol/Yetkili Etiketleme).
+- [x] Hazır Ceza Şablonları (Presets):
+  - `Standart Şablon`: 11 kategori, dengeli ve katlanan zincirler.
+  - `Katı Şablon`: Yüksek moderasyon gerektiren sunucular için direkt ağır timeout, jail ve ban yaptırımları.
+  - `Hafif Şablon`: Topluluk odaklı sunucular için uyarı ve kademeli kısa timeoutlar.
+- [x] Components V2 Ceza Kategori Yönetim & Detay Paneli:
+  - Sayfalı kategori listesi, kategori arama/inceleme String Select Menüsü.
+  - Şablon yükleme butonları (`Standart`, `Katı`, `Hafif`) ve `Sıfırla` butonu.
+  - Kategori Detay Kartı (`buildCategoryDetailPayload`): Kategori durumu, toplam basamak sayısı, tüm ceza kademelerinin emoji ve süre dökümü, tek tıkla `Aktif/Pasif Yap`, `Kategoriyi Sil` ve `Listeye Dön` butonları.
+- [x] Ceza İnfaz Motoru Güvenliği ve Entegrasyonları:
+  - `mute` yaptırımı: Ayarlı `muteRoleId` varsa rolü atar, yoksa Discord timeout'a güvenle düşer.
+  - `jail` yaptırımı: `applyJail` servisini çağırır; jail sistemi aktif değilse otomatik timeout yaptırımına dönüştürür.
+  - `tempban` ve `ban` yaptırımı: Ban atılır, süreli ban ise `expiresAt` ile zamanlayıcıya devredilir.
+  - `moderationPermissionError` ile rol hiyerarşisi, bot yetkisi ve sunucu sahibi koruma denetimi.
+- [x] 6 otomatik test (`tests/punishmentCategories.test.mjs`), `npm run typecheck`, `npm run build` ve tüm test süiti (222/222 test) %100 başarıyla geçti.
 
 ## 23 Ekim 2026 Ceza Detay / Bilgi (Ceza-Bilgi) Sistemi
 
@@ -281,3 +400,106 @@
   - Aktif çekiliş mesajında katılımcı görüntüleme butonu eklendi.
   - Tag şartı yeni Discord guild tag sistemine göre metin istemeden çalışacak şekilde ayarlandı.
   - Süresi dolan veya mesajı eski kalan çekilişler için 30 saniyelik zamanlayıcı/senkron onarımı güçlendirildi.
+
+- [x] [SİSTEM 4] Anti-Nuke & Sunucu Baskını Koruması (Zirve Koruma Modülü) tamamlandı.
+  - `l!koruma` ve `/koruma` genel paneline tam interaktif olarak entegre edildi; ayrıca `/antinuke` ve `l!antinuke` hibrit komutları eklendi.
+  - Kapsamlı Baskın Tespiti: Hızlı kanal silme/açma, rol silme/açma, tehlikeli yönetici yetkisi açma, toplu ban/kick, yetkisiz bot ekleme ve webhook saldırıları.
+  - Kayan zaman penceresi (sliding window rate limiter) ile anlık seri işlemler tespit edilir.
+  - İnfaz & Yaptırım: `Rolleri Alma` (yetki sıfırlama), `Karantina (Jail)`, `Kalıcı Yasaklama (Ban)` veya `Sunucudan Atma (Kick)`.
+  - Otomatik Geri Alma (Revert): Sunucuya sızdırılan yetkisiz botlar anında banlanır, rollere verilen tehlikeli izinler otomatik geri alınır.
+  - Güvenli Liste (Whitelist): Kullanıcı ve rol muafiyeti; sunucu sahibi ve bot sahipleri tam muaf.
+  - Acil Durum Yönetici Uyarısı (`notifyAdminsAntinuke`): Saldırı anında sunucu sahibi ve yöneticilere Discord kalkan ikonuyla acil durum DM'si iletilir.
+  - `tests/antinuke.test.mjs` (8/8), `tests/protection.test.mjs` (55/55), `npm run typecheck`, `npm run build` ve tüm test süiti (237/237 test) %100 başarıyla doğrulandı.
+
+## 7 Kasım 2026 Canvas Rank Kartı Alt Modülü
+
+- [x] Canvas PNG tasarımı, Türkçe fontlar/lisansı, avatar ve baş harf dönüşü.
+- [x] Components V2 Media Gallery, aynı mesajda görsel yenileme ve sıralamaya geçerken ek temizleme.
+- [x] Dosya ekleme izni/renderer hatası durumunda V2 metin profili; avatar CDN sınırları ve eşzamanlı üretim sınırı.
+- [x] PNG boyutu, Türkçe/uzun isim, avatar çizimi, XP eşiği ve etkileşim testleri; typecheck/build.
+- Canlı Discord kabulü SİSTEM 8 listesinde açık tutuluyor.
+
+## [x] SİSTEM 8 Seviye / Rank Sistemi
+
+- Guild bazlı mesaj/ses XP, atomik cooldown ve ses süresi uzlaştırması, günlük tavan, özelleştirilebilir seviye eğrisi ve üyelik kontrollü sıralama tamamlandı.
+- Components V2 yönetim ve profil akışları; tek kullanımlık onaylı XP düzeltme/sıfırlama; sayfalı kanal/rol seçimleri ve adla rol ödülü yönetimi tamamlandı.
+- Kalıcı rol ödülü tekrar kuyruğu, çekilişlerin gerçek profil seviyesini okuması ve Canvas rank kartı eklendi.
+- Uçtan uca yerel gözden geçirme sonrası tüm otomatik testler 295/295 geçti; `npm run typecheck` ve `npm run build` başarılı.
+- Canlı Discord slash deploy, gerçek rol/izin kontrolü, masaüstü/mobil görünüm ve çoklu shard/restart kabulü yayın öncesi açık.
+
+## [x] Sunucu Tagı Ödül Modülü — Yerel Uygulama Tamamlandı
+
+- [x] Discord profilindeki `primaryGuild.identityGuildId` ile tag eşleşmesi doğrulanır; düz tag metni araması yapılmaz.
+- [x] Sunucu başına V2 panel; sistem, rol ödülü ve duyuru ayrı ayrı açılıp kapanır; rol/kanal menüsü ve şablon düzenleme bulunur.
+- [x] Tag kaldırılınca yalnızca DB'de bu özellik tarafından verildiği izlenen rol alınır; elle verilen rol korunur.
+- [x] Üye profil güncelleme ve sunucuya katılım eventleri; idempotency ve stale panel/yetki testleri.
+- [x] Son kontrol: userUpdate/cache dışı üye olayları, taze profil hatasında rol koruma, bağımsız rol/mesaj akışları, jail izolasyonu ve sınırlı yeniden deneme/restart kontrolü. 309/309 test, typecheck ve build başarılı.
+- [ ] Canlı Discord test ve slash deploy.
+
+## Menü Rol ve Buton Rol — Yerel Uygulama Tamamlandı
+
+- [x] Guild bazlı 25 panel, 100 rol/panel; kalıcı public V2 mesajları ve özel Discord ikonları.
+- [x] Çoklu, tek rol, yalnız verme/kaldırma; seçim sınırı, gerekli/yasaklı roller ve log kanalı.
+- [x] Taslak/yayın ayrımı, önizleme, güncelleme, durdurma ve onaylı silme. Yönetim 4×15 seçim, üye menü 60/buton 20 rol/sayfa ve kişisel gezinme.
+- [x] Yetki/hiyerarşi, jail, stale yayın/oturum, yinelenen etkileşim ve kısmi API hatası kontrolleri.
+- [x] 329/329 test, typecheck/build ve diff kontrolü başarılı.
+- [ ] Canlı Discord kabulü ve slash deploy.
+
+### 8 Kasım Menü/Buton Rol Hata Taraması
+
+- [x] Rol sayısı sınırı, önkoşul kaybı, yayın/durdurma yarışları, ekran hata dönüşü ve etkileşim kilidi düzeltmeleri.
+- [x] 20 odak testi, 337/337 toplam test, typecheck/build ve diff kontrolü.
+- Canlı Discord kabulü ve slash deploy açık.
+
+## 8 Kasım 2026 Ceza DM Ayarları
+
+- [x] `/ceza-dm` ve prefix karşılıklarıyla V2 ayar paneli; aç/kapat, şablon, önizleme, kendine deneme ve varsayılana dönüş.
+- [x] Sunucu bazlı SQLite ayarları, revizyon/CAS, sahip/mesaj/guild/TTL/yetki kontrolü; tek geçişli güvenli değişkenler.
+- [x] Ban/tempban/kick işlem öncesi; warn/timeout/mute/jail ve kaldırmaları işlem sonrası ortak göndericiye bağlandı. Kategori/HoneyPot çift jail DM'si engellendi.
+- [x] Gönderilememe nedeni ve Discord kodu kalıcı teslimat kaydı ve mevcut Moderasyon loguna V2 olarak yazılıyor. DM hatası ceza işlemini durdurmuyor.
+- [x] 26 dosyada 351 test, typecheck/build ve diff kontrolü başarılı.
+- [ ] Slash deploy ve canlı Discord kabulü.
+
+- 2026-11-08 Ceza DM son denetimi tamamlandı: gönderim/kapama, kalıcı idempotency, başarısız DM logu, ceza sırası, çift bildirim, panel sahipliği/güncel yetki/CAS ve kısayol akışları incelendi. Yeni hata bulunmadı. Belirsiz gönderimin tekrar denenmemesi, sunucular arası anahtar ayrımı, bot ve başka kullanıcıya test gönderiminin engellenmesi ek regresyonla doğrulandı. 9 ilgili dosyada 116 senaryo başarılı. Canlı Discord kabulü ve slash deploy ayrıca bekliyor.
+
+## 8 Kasım 2026 — Süreli Rol
+
+- SQLite niyet kaydı, açılış/30 sn scheduler, yarım işlem uzlaştırma ve izin/API hatası sonrası yeniden deneme eklendi. Süre 1 sn–365 gün.
+- Hibrit sureli-rol komutu: panel/ver/guncelle/sonlandir. V2 panelde kullanıcı seçimi, 4 × 15 rol seçeneği/sayfa, süre modalı, aktif kayıtlar ve erken sonlandırma var.
+- Mevcut role sahip üye reddedilir; güncel aktör/bot yetkisi ve hiyerarşi denetlenir. Kayıt sürümü eski panelin yeni/değişmiş kayda müdahalesini engeller.
+- Canlı Discord kabulü ve slash deploy ayrıca açık.
+- Doğrulama: 12 süreli rol testi ve 14 ilgili panel regresyonu, typecheck/build ve diff kontrolü başarılı.
+
+- 2026-11-08 Süreli rol son denetimi tamamlandı: üye dropdown’ı kaldırıldı. `l!sureli-rol @kullanıcı` / ID ve `/sureli-rol panel kullanici` hedefe bağlı panel açar; üyenin sunucuda bulunması denetlenir. Rol listesi bot verisini tazeler. 15 süreli rol + 14 panel regresyonu, typecheck/build/diff başarılı. İncelenen akışlarda yeni engelleyici hata bulunmadı; canlı kabul ve slash deploy açık.
+
+## 8 Kasım 2026 — Gelişmiş Yardım
+
+- [x] Dinamik yüklenen katalog/kategoriler ve tekil sayılar; V2 kategori/sistem/bot bilgisi menüleri, özel ikonlar ve bağlantılar.
+- [x] Türkçe/alias arama modalı ve doğrudan yardım araması; prefix/slash/alt komut/seçenek/yetki detayları ve sistem rehberleri.
+- [x] Sahip/mesaj/bağlam/revizyon/TTL/busy kontrolü, sayfalama ve edit hata toparlama; owner komutları yalnız özel slash/DM yardımında görünür.
+- [x] 13 yardım testi + 29 ilgili panel regresyonu, typecheck/build/diff başarılı.
+- [ ] Slash arama alanı deploy ve gerçek Discord masaüstü/mobil kabulü.
+
+- 2026-11-08 Yardım son denetimi tamamlandı. Üç hata düzeltildi: aramada boşluk/prefix harf farkı; public yanıtlanmış etkileşimi özel sanarak owner kataloğunu açma; uzun API hata metninin Discord sınırını aşması. Üçü de önce başarısız sonra başarılı regresyonla doğrulandı. 16 yardım + 29 panel testi, typecheck/build/diff başarılı. Kaynak ve yerel test kapsamı tamamlandı; slash deploy/canlı Discord kabulü açık.
+
+## 8 Kasım 2026 — Karşılama Sistemi
+
+- [x] karşılama-panel/karşılama ve ASCII prefix alias, /karsilama V2 paneli. Kalıcı ayar, CAS, ayrı giriş/ayrılma/DM, bot filtresi ve sınırlı üye mention.
+- [x] 4×15 kanal seçimi/sayfa, üç şablon, avatar/bilgi/renk, özel önizleme, 15 sn deneme cooldown ve onaylı sıfırlama.
+- [x] Güvenlik kontrolleri sonrası üyelik kontrolü; kalıcı olay/teslimat ve rejoin ayrımı; kanal/DM bağımsızlığı, belirsiz sonuçta yeniden göndermeme ve 90 gün sınırlı temizlik.
+- [x] Son inceleme yarış/partial/offline oturum senaryoları düzeltildi; 21 karşılama + 131 ilgili regresyon, typecheck/build/diff başarılı.
+- [ ] Slash deploy ve gerçek Discord giriş/ayrılma/DM, masaüstü/mobil kabulü.
+
+- 2026-11-08 Karşılama görünümü: mesaj ve üye bilgileri tek section metninde birleştirilerek avatar kaynaklı boşluk kaldırıldı. Görünüm paneline Normal Metin / V2 Kart seçimi eklendi; giriş/ayrılma/DM için ortak, kalıcıdır. Metin çıktısı şablonla sınırlı, 2000 karakter; metin önizlemesi ephemeral olup V2 bayrağı taşımaz. Kart varsayılanı ve mevcut ayarlar korunur. 24 karşılama testi, typecheck/build/diff başarılı.
+
+- 2026-11-08 Karşılama son tam denetimi tamamlandı. Ayrılma mesajı kanal sorgusunda beklerken rejoin olursa eski Güle Güle mesajı artık gönderilmez; gerçek leave için absent + aynı session şartı eklendi. Hata önce başarısız sonra başarılı regresyonla doğrulandı. Eski format ayarı uyumluluğu, düz metin join/leave/DM, eşzamanlı tıklama ve stale modal/CAS testleri eklendi. 27 karşılama + 131 regresyon (158 senaryo), typecheck/build/diff başarılı. Kaynak/yerel kapsam tamamlandı; canlı Discord ve deploy açık.
+
+## 8 Kasım 2026 — AFK Sistemi
+
+- [x] `/afk [sebep]` ve `l!afk [sebep]` hibrit komutu oluşturuldu; kullanıcı küresel olarak AFK moduna geçer.
+- [x] `afk_users` SQLite tablosu, başlangıç önbelleği (`afkCache`), Drizzle şeması ve yerel migration eklendi.
+- [x] İsim yönetimi: Botun yetkisi ve hiyerarşisi uygunsa takma adın başına `[AFK]` eklenir (32 karaktere göre kırpılır), sunucu sahibi veya yetki kısıtında sessizce devam eder. Dönüşte orijinal takma ad iade edilir.
+- [x] Çıkış koruması: 5 saniyelik minimum koruma süresi (`AFK_GRACE_PERIOD_MS`), `l!afk` komutuyla bozulmama, 8 saniyede otomatik silinen hoş geldin kartı.
+- [x] Mention bildirimi: AFK üye etiketlendiğinde sebep ve süre kartı gönderilir, 8 saniyede otomatik silinir; aynı kanalda 10 saniyelik spam cooldown koruması uygulanır.
+- [x] Doğrulama: 9 AFK testi + 421 genel entegrasyon testi başarılı; typecheck ve build tam başarı. Canlı Discord kabulü ve slash deploy açık.
+

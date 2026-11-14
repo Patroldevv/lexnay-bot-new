@@ -1,3 +1,4 @@
+import { moderationDmEntryButton } from "./moderationDmEntry.js";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import {
@@ -401,7 +402,8 @@ export async function buildModerationHistoryPayload(
 
   actionControls.push(
     row(
-      button(`${idPrefix}:refresh`, "Yenile", emojiler.common.refresh, ButtonStyle.Secondary)
+      button(`${idPrefix}:refresh`, "Yenile", emojiler.common.refresh, ButtonStyle.Secondary),
+      moderationDmEntryButton(actor.id)
     )
   );
 

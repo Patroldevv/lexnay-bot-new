@@ -1,6 +1,20 @@
+import { handleWelcomeComponent, isWelcomeComponent } from "../utils/welcomePanel.js";
+import { handleHelpComponent, isHelpComponent } from "../utils/helpPanel.js";
+import { handleTimedRoleComponent, isTimedRoleComponent } from "../utils/timedRolePanel.js";
+import { handleLevelComponent, isLevelComponent } from "../utils/levelPanel.js";
+import { blockUntilApproved, handleOnboardingComponent, isOnboardingComponent } from "../utils/onboardingPanel.js";
+import { handleProfanityComponent, isProfanityComponent } from "../utils/profanityPanel.js";
+import { handleTempVoiceComponent, isTempVoiceComponent } from "../utils/tempVoicePanel.js";
+import { handleTempVoiceAdminComponent, isTempVoiceAdminComponent } from "../utils/tempVoiceAdminPanel.js";
+import { handleStatsComponent, isStatsComponent } from "../utils/statsPanel.js";
+import { handleAdvancedProtectionComponent, isAdvancedProtectionComponent } from "../utils/advancedProtectionPanel.js";
+import { handleModerationDmComponent, isModerationDmComponent } from "../utils/moderationDmPanel.js";
+import { handleRolePanelAdmin, isRolePanelAdminComponent } from "../utils/rolePanelAdmin.js";
+import { handlePublicRoleComponent, isPublicRoleComponent } from "../utils/rolePanelPublic.js";
 import { Events, MessageFlags } from "discord.js";
 import type {
   ButtonInteraction,
+  UserSelectMenuInteraction,
   ChannelSelectMenuInteraction,
   ModalSubmitInteraction,
   RoleSelectMenuInteraction,
@@ -22,6 +36,7 @@ import {
 } from "../utils/giveawayPanel.js";
 import { handleModerationComponent, isModerationComponent } from "../utils/moderationActions.js";
 import { handleBannedGuildsComponent, isBannedGuildsComponent } from "../utils/bannedGuildsPanel.js";
+import { handleMemberLeaveComponent, isMemberLeaveComponent } from "../utils/memberLeavePanel.js";
 import {
   handleModerationSettingsComponent,
   isModerationSettingsComponent
@@ -44,10 +59,130 @@ import {
   handleCategoryComponent,
   isCategoryComponent
 } from "../utils/punishmentCategories.js";
+import {
+  handleHoneypotComponent,
+  isHoneypotComponent
+} from "../utils/honeypotPanel.js";
+import {
+  handleTicketComponent,
+  isTicketComponent
+} from "../utils/ticketPanel.js";
+import { handleTagRewardComponent, isTagRewardComponent } from "../utils/tagRewardPanel.js";
+import {
+  handleAutoResponderComponent,
+  isAutoResponderComponent
+} from "../utils/autoResponderPanel.js";
 
 const event: LexnayEvent<Events.InteractionCreate> = {
   name: Events.InteractionCreate,
   async execute(client, interaction) {
+    if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && isWelcomeComponent(interaction.customId)) {
+      try { await handleWelcomeComponent(interaction); }
+      catch (error) { logger.error("Karşılama paneli işlenemedi.", error); await replyInteractionError(interaction, "Karşılama paneli işlenemedi."); }
+      return;
+    }
+    if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && isHelpComponent(interaction.customId)) {
+      try { await handleHelpComponent(interaction, client); }
+      catch (error) { logger.error("Yardım paneli işlenemedi.", error); await replyInteractionError(interaction, "Yardım paneli işlenemedi."); }
+      return;
+    }
+    if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && isTimedRoleComponent(interaction.customId)) {
+      try { await handleTimedRoleComponent(interaction); }
+      catch (error) { logger.error("Süreli rol paneli işlenemedi.", error); await replyInteractionError(interaction, "Süreli rol paneli işlenemedi."); }
+      return;
+    }
+    if ((interaction.isButton() || interaction.isModalSubmit()) && isModerationDmComponent(interaction.customId)) {
+      try { await handleModerationDmComponent(interaction); }
+      catch (error) { logger.error("Ceza DM paneli işlenemedi.", error); await replyInteractionError(interaction, "Ceza DM paneli işlenemedi."); }
+      return;
+    }
+    if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && isAutoResponderComponent(interaction.customId)) {
+      try {
+        await handleAutoResponderComponent(interaction);
+      } catch (error) {
+        logger.error("Oto-cevap paneli işlenemedi.", error);
+        await replyInteractionError(interaction, "Oto-cevap paneli işlenemedi.");
+      }
+      return;
+    }
+    if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && (isRolePanelAdminComponent(interaction.customId) || isPublicRoleComponent(interaction.customId))) {
+      try {
+        if (isRolePanelAdminComponent(interaction.customId)) await handleRolePanelAdmin(interaction);
+        else await handlePublicRoleComponent(interaction);
+      } catch (error) { logger.error("Rol paneli işlenemedi.", error); await replyInteractionError(interaction, "Rol paneli işlenemedi."); }
+      return;
+    }
+    if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isRoleSelectMenu() || interaction.isChannelSelectMenu() || interaction.isModalSubmit()) && isTagRewardComponent(interaction.customId)) {
+      try { await handleTagRewardComponent(interaction, client); }
+      catch (error) { logger.error("Sunucu tagı ödül paneli işlenemedi.", error); await replyInteractionError(interaction, "Sunucu tagı ödül paneli işlenemedi."); }
+      return;
+    }
+    // Checked by id first: only interactions that carry one can belong to these panels.
+    const componentId = "customId" in interaction && typeof interaction.customId === "string" ? interaction.customId : "";
+    if (isTempVoiceComponent(componentId)) {
+      try { await handleTempVoiceComponent(interaction, client); }
+      catch (error) { logger.error("Özel oda paneli işlenemedi.", error); }
+      return;
+    }
+    if (isProfanityComponent(componentId)) {
+      try { await handleProfanityComponent(interaction, client); }
+      catch (error) { logger.error("Küfür filtresi paneli işlenemedi.", error); }
+      return;
+    }
+    if (isTempVoiceAdminComponent(componentId)) {
+      try { await handleTempVoiceAdminComponent(interaction, client); }
+      catch (error) { logger.error("Özel oda ayar paneli işlenemedi.", error); }
+      return;
+    }
+    if (interaction.isButton() && isOnboardingComponent(interaction.customId)) {
+      try { await handleOnboardingComponent(interaction, client); }
+      catch (error) { logger.error("Onay paneli işlenemedi.", error); await replyInteractionError(interaction, "Onay paneli işlenemedi."); }
+      return;
+    }
+    if ((interaction.isButton() || interaction.isModalSubmit()) && isAdvancedProtectionComponent(interaction.customId)) {
+      try { await handleAdvancedProtectionComponent(interaction, client); }
+      catch (error) { logger.error("Gelişmiş koruma paneli işlenemedi.", error); await replyInteractionError(interaction, "Gelişmiş koruma paneli işlenemedi."); }
+      return;
+    }
+    if ((interaction.isButton() || interaction.isStringSelectMenu()) && isStatsComponent(interaction.customId)) {
+      try { await handleStatsComponent(interaction, client); }
+      catch (error) { logger.error("İstatistik paneli işlenemedi.", error); await replyInteractionError(interaction, "İstatistik paneli işlenemedi."); }
+      return;
+    }
+    if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isRoleSelectMenu() || interaction.isChannelSelectMenu() || interaction.isModalSubmit()) && isLevelComponent(interaction.customId)) {
+      try { await handleLevelComponent(interaction, client); }
+      catch (error) { logger.error("Seviye paneli işlenemedi.", error); await replyInteractionError(interaction, "Seviye paneli işlenemedi."); }
+      return;
+    }
+    if (
+      (interaction.isButton() ||
+        interaction.isStringSelectMenu() ||
+        interaction.isRoleSelectMenu() ||
+        interaction.isChannelSelectMenu() ||
+        interaction.isModalSubmit()) &&
+      isTicketComponent(interaction.customId)
+    ) {
+      try {
+        await handleTicketComponent(interaction, client);
+      } catch (error) {
+        if (!isIgnorableInteractionError(error)) {
+          logger.error("Destek paneli işlenemedi.", error);
+          await replyInteractionError(interaction, "Destek paneli işlenemedi.");
+        }
+      }
+      return;
+    }
+    if ((interaction.isButton() || interaction.isStringSelectMenu()) && isHoneypotComponent(interaction.customId)) {
+      try {
+        await handleHoneypotComponent(interaction, client);
+      } catch (error) {
+        if (!isIgnorableInteractionError(error)) {
+          logger.error("HoneyPot paneli işlenemedi.", error);
+          await replyInteractionError(interaction, "HoneyPot paneli işlenemedi.");
+        }
+      }
+      return;
+    }
     if ((interaction.isButton() || interaction.isStringSelectMenu()) && isCategoryComponent(interaction.customId)) {
       try {
         await handleCategoryComponent(interaction, client);
@@ -292,6 +427,20 @@ const event: LexnayEvent<Events.InteractionCreate> = {
       return;
     }
 
+    if ((interaction.isButton() || interaction.isStringSelectMenu()) && isMemberLeaveComponent(interaction.customId)) {
+      try {
+        await handleMemberLeaveComponent(interaction, client);
+      } catch (error) {
+        if (isIgnorableInteractionError(error)) {
+          return;
+        }
+
+        logger.error(`Member leave component failed: ${interaction.customId}`, error);
+        await replyInteractionError(interaction, "Neden aramızda değil paneli güncellenirken bir hata oluştu.");
+      }
+      return;
+    }
+
     if (
       (interaction.isButton() || interaction.isStringSelectMenu() || interaction.isRoleSelectMenu()) &&
       isGiveawayComponent(interaction.customId)
@@ -323,6 +472,18 @@ const event: LexnayEvent<Events.InteractionCreate> = {
       return;
     }
 
+    if (interaction.isAutocomplete()) {
+      const command = client.slashCommands.get(interaction.commandName);
+      if (command?.slash?.autocomplete) {
+        try {
+          await command.slash.autocomplete(interaction, client);
+        } catch (error) {
+          logger.error(`Autocomplete error in ${interaction.commandName}:`, error);
+        }
+      }
+      return;
+    }
+
     if (!interaction.isChatInputCommand()) {
       return;
     }
@@ -338,6 +499,10 @@ const event: LexnayEvent<Events.InteractionCreate> = {
     }
 
     if (command.ownerOnly && (await denyIfNotOwner(interaction))) {
+      return;
+    }
+
+    if (await blockUntilApproved(interaction, command)) {
       return;
     }
 
@@ -365,7 +530,7 @@ const event: LexnayEvent<Events.InteractionCreate> = {
 };
 
 async function replyInteractionError(
-  interaction: ButtonInteraction | ChannelSelectMenuInteraction | RoleSelectMenuInteraction | StringSelectMenuInteraction | ModalSubmitInteraction,
+  interaction: ButtonInteraction | UserSelectMenuInteraction | ChannelSelectMenuInteraction | RoleSelectMenuInteraction | StringSelectMenuInteraction | ModalSubmitInteraction,
   message: string
 ): Promise<void> {
   const response = {

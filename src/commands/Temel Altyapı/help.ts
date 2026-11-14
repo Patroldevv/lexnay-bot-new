@@ -1,32 +1,11 @@
 import { SlashCommandBuilder } from "discord.js";
 import type { LexnayCommand } from "../../types/command.js";
-import { componentsV2Flags } from "../../utils/componentsV2.js";
 import { prefixUsage } from "../../utils/commandUsage.js";
-import { buildMainMenuPanel } from "../../utils/mainMenuPanel.js";
-
-const command: LexnayCommand = {
-  slash: {
-    data: new SlashCommandBuilder()
-      .setName("yardım")
-      .setDescription("Lexnay komutlarını listeler.")
-      .toJSON(),
-    async execute(interaction, client) {
-      await interaction.reply({
-        components: (await buildMainMenuPanel(client, "help", interaction.user.id, interaction.guild?.shardId)) as never,
-        flags: componentsV2Flags
-      });
-    }
-  },
-  prefix: {
-    names: ["yardım", "help"],
-    usage: `${prefixUsage("yardım")}`,
-    async execute(message, _args, client) {
-      await message.reply({
-        components: (await buildMainMenuPanel(client, "help", message.author.id, message.guild?.shardId)) as never,
-        flags: componentsV2Flags
-      });
-    }
-  }
+import { showHelpPanel } from "../../utils/helpPanel.js";
+const command:LexnayCommand={
+ skipOnboarding:true,
+ help:{examples:[`${prefixUsage("yardım")} sureli-rol`,`${prefixUsage("yardım")} koruma`]},
+ slash:{data:new SlashCommandBuilder().setName("yardım").setDescription("Komutları, sistem rehberlerini ve kullanım detaylarını gösterir.").addStringOption(o=>o.setName("arama").setDescription("Komut adı, takma ad veya anahtar kelime").setMaxLength(100)).toJSON(),async execute(i,client){await showHelpPanel(i,client,i.options.getString("arama")??"");}},
+ prefix:{names:["yardım","yardim","help"],usage:`${prefixUsage("yardım")} [komut-adı veya arama]`,async execute(m,args,client){await showHelpPanel(m,client,args.join(" "));}}
 };
-
 export default command;

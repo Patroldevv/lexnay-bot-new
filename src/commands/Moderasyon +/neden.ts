@@ -1,6 +1,7 @@
 import { MessageFlags, SlashCommandBuilder } from "discord.js";
 import type { LexnayCommand } from "../../types/command.js";
 import { buildBannedGuildReasonPanel, buildBannedGuildsPanel } from "../../utils/bannedGuildsPanel.js";
+import { buildGuildLeaveListPanel, buildUserLeavePanel } from "../../utils/memberLeavePanel.js";
 import { componentsV2Flags, container, infoPanel, textDisplay } from "../../utils/componentsV2.js";
 import { emojiler, emojiMention } from "../../emojiler.js";
 
@@ -24,7 +25,7 @@ const command: LexnayCommand = {
           .setRequired(false)
           .addChoices(
             { name: "Neden yasaklandım", value: "yasaklandım" },
-            { name: "Neden aramızda değil (yakında)", value: "aramızda-değil" },
+            { name: "Neden aramızda değil", value: "aramızda-değil" },
             { name: "Neden ceza yedim (yakında)", value: "ceza-yedim" }
           )
       )
@@ -61,6 +62,62 @@ const command: LexnayCommand = {
         return;
       }
 
+      if (reasonCommand === "aramızda-değil") {
+        const rawGuildId = interaction.options.getString("sunucu-id");
+        const parsedGuildId = rawGuildId ? cleanSnowflake(rawGuildId) : null;
+        if (rawGuildId && !parsedGuildId) {
+          await interaction.reply({
+            components: infoPanel("Geçersiz Sunucu ID", [
+              "Geçerli bir Discord sunucu ID değeri girmelisin."
+            ]) as never,
+            flags: MessageFlags.Ephemeral | componentsV2Flags
+          });
+          return;
+        }
+
+        const rawTargetId = interaction.options.getString("kullanıcı-id");
+        const parsedTargetId = rawTargetId ? cleanSnowflake(rawTargetId) : null;
+        if (rawTargetId && !parsedTargetId) {
+          await interaction.reply({
+            components: infoPanel("Geçersiz Kullanıcı ID", [
+              "Geçerli bir Discord kullanıcı ID değeri veya etiketi girmelisin."
+            ]) as never,
+            flags: MessageFlags.Ephemeral | componentsV2Flags
+          });
+          return;
+        }
+
+        const guildId = parsedGuildId ?? interaction.guildId;
+        if (!guildId) {
+          await interaction.reply({
+            components: infoPanel("Sunucu ID Gerekli", [
+              "Bu komutu sunucu içinde kullanmalı veya `sunucu-id` alanını doldurmalısın."
+            ]) as never,
+            flags: MessageFlags.Ephemeral | componentsV2Flags
+          });
+          return;
+        }
+
+        const mode = interaction.options.getString("seçenek");
+        const targetId = parsedTargetId ?? (mode !== "liste" && parsedGuildId && parsedGuildId !== interaction.guildId ? interaction.user.id : null);
+        const components = targetId
+          ? await buildUserLeavePanel(client, {
+            guildId,
+            targetId,
+            viewerId: interaction.user.id
+          })
+          : await buildGuildLeaveListPanel(client, {
+            guildId,
+            viewerId: interaction.user.id
+          });
+
+        await interaction.reply({
+          components: components as never,
+          flags: MessageFlags.Ephemeral | componentsV2Flags
+        });
+        return;
+      }
+
       if (reasonCommand !== "yasaklandım") {
         await interaction.reply({
           components: buildComingSoonPanel(reasonCommand) as never,
@@ -69,7 +126,19 @@ const command: LexnayCommand = {
         return;
       }
 
-      const targetId = cleanSnowflake(interaction.options.getString("kullanıcı-id")) ?? interaction.user.id;
+      const rawTargetId = interaction.options.getString("kullanıcı-id");
+      const parsedTargetId = rawTargetId ? cleanSnowflake(rawTargetId) : null;
+      if (rawTargetId && !parsedTargetId) {
+        await interaction.reply({
+          components: infoPanel("Geçersiz Kullanıcı ID", [
+            "Geçerli bir Discord kullanıcı ID değeri veya etiketi girmelisin."
+          ]) as never,
+          flags: MessageFlags.Ephemeral | componentsV2Flags
+        });
+        return;
+      }
+
+      const targetId = parsedTargetId ?? interaction.user.id;
       const mode = interaction.options.getString("seçenek") ?? "liste";
 
       if (mode === "liste") {
@@ -99,7 +168,7 @@ const command: LexnayCommand = {
   },
   prefix: {
     names: ["neden"],
-    usage: "neden [yasaklandım] [sunucular|sunucu-id] [kullanıcı-id]",
+    usage: "neden [yasaklandım|aramızda-değil] [seçenek/sunucu-id] [kullanıcı-id]",
     async execute(message, args, client) {
       const subcommand = args.shift()?.toLocaleLowerCase("tr-TR");
       if (!subcommand) {
@@ -110,9 +179,85 @@ const command: LexnayCommand = {
         return;
       }
 
-      if (["aramızda-değil", "aramizda-degil", "ceza-yedim", "cezayedim"].includes(subcommand)) {
+      if (["ceza-yedim", "cezayedim"].includes(subcommand)) {
         await message.reply({
           components: buildComingSoonPanel(subcommand) as never,
+          flags: componentsV2Flags
+        });
+        return;
+      }
+
+      if (["aramızda-değil", "aramizda-degil", "aramızdadegil", "aramizdadegil"].includes(subcommand)) {
+        const firstArg = args.shift();
+        const secondArg = args.shift();
+        const isListKeyword = firstArg && ["sunucular", "liste"].includes(firstArg.toLocaleLowerCase("tr-TR"));
+        const firstSnowflake = cleanSnowflake(firstArg);
+        const secondSnowflake = cleanSnowflake(secondArg);
+
+        if (firstArg && !isListKeyword && !firstSnowflake) {
+          await message.reply({
+            components: infoPanel("Hatalı Kullanım", [
+              "Geçerli bir kullanıcı ID/etiketi veya sunucu ID girmelisin.",
+              "Kullanım: `neden aramızda-değil [kullanıcı-id | liste]`"
+            ]) as never,
+            flags: componentsV2Flags
+          });
+          return;
+        }
+
+        if (secondArg && !secondSnowflake) {
+          await message.reply({
+            components: infoPanel("Geçersiz Kullanıcı ID", [
+              "Geçerli bir kullanıcı ID veya etiketi girmelisin."
+            ]) as never,
+            flags: componentsV2Flags
+          });
+          return;
+        }
+
+        let guildId = message.guildId;
+        let targetId: string | null = null;
+
+        if (isListKeyword) {
+          guildId = secondSnowflake ?? message.guildId;
+          targetId = null;
+        } else if (firstSnowflake && secondSnowflake) {
+          guildId = firstSnowflake;
+          targetId = secondSnowflake;
+        } else if (firstSnowflake) {
+          const isLocalGuild = client.guilds.cache.has(firstSnowflake) && firstSnowflake !== message.guildId;
+          if (isLocalGuild) {
+            guildId = firstSnowflake;
+            targetId = message.author.id;
+          } else {
+            targetId = firstSnowflake;
+          }
+        }
+
+        if (!guildId) {
+          await message.reply({
+            components: infoPanel("Sunucu ID Gerekli", [
+              "Sunucu dışında kullanıyorsan bir sunucu ID belirtmelisin.",
+              "Örnek: `neden aramızda-değil <sunucu-id> <kullanıcı-id>`"
+            ]) as never,
+            flags: componentsV2Flags
+          });
+          return;
+        }
+
+        const components = targetId
+          ? await buildUserLeavePanel(client, {
+            guildId,
+            targetId,
+            viewerId: message.author.id
+          })
+          : await buildGuildLeaveListPanel(client, {
+            guildId,
+            viewerId: message.author.id
+          });
+
+        await message.reply({
+          components: components as never,
           flags: componentsV2Flags
         });
         return;
@@ -171,8 +316,9 @@ function buildReasonHelpPanel(viewerId: string): Record<string, unknown>[] {
           "● `/neden komut:Neden yasaklandım seçenek:Yasaklandığım sunucular`",
           "● `/neden komut:Neden yasaklandım seçenek:Sunucu ID sunucu-id:<sunucu-id>`",
           "",
-          `### ${emojis.user} Neden Aramızda Değil (yakında)`,
-          "● Üyenin sunucudan ayrılma sebebini gösterecek: atıldı, yasaklandı, kendi ayrıldı veya bilinmiyor.",
+          `### ${emojis.user} Neden Aramızda Değil`,
+          "● `/neden-aramızda-değil` veya `/neden komut:Neden aramızda değil kullanıcı-id:<kullanıcı-id>`",
+          "● Üyenin sunucudan ayrılma sebebini gösterir: **atıldı**, **yasaklandı**, **kendi ayrıldı** veya **bilinmiyor**.",
           "",
           `### ${emojis.message} Neden Ceza Yedim (yakında)`,
           "● Sunucu ID ile kullanıcının katıldığı tarihten itibaren yediği cezaları ve sebeplerini listeleyecek.",

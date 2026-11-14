@@ -285,7 +285,7 @@ test("settings persist in SQLite across process restart and remain guild-scoped"
 test("all seven panels use valid controls, Turkish choices and honest unavailable states", async () => {
   const f = fixture();
   const view = await openPanel(f);
-  assert.match(JSON.stringify(view.payload.embeds[0].toJSON()), /Planlandı/);
+  assert.match(JSON.stringify(view.payload.embeds[0].toJSON()), /Anti-Nuke/);
   for (const key of ["link", "spam", "caps", "emoji", "mention", "webhook", "everyone"]) {
     await click(f, view, "select", [key]);
     assert.ok(id(view, "toggle"));
@@ -299,8 +299,9 @@ test("all seven panels use valid controls, Turkish choices and honest unavailabl
     assert.ok(all.filter((component) => component.options).every((component) => component.options.length <= 25));
   }
   await click(f, view, "select", ["antinuke"]);
-  assert.equal(id(view, "toggle"), undefined);
-  assert.match(view.payload.embeds[0].data.description, /Şu anda sunucuda aksiyon almaz/);
+  assert.ok(id(view, "antinuke-toggle"));
+  assert.ok(id(view, "antinuke-action"));
+  assert.match(view.payload.embeds[0].data.description, /Sunucuyu sabote etmeye veya yetkilerini kötüye kullanmaya/);
 });
 
 test("panels block outsiders, stale buttons and revoked permissions", async () => {
@@ -978,4 +979,14 @@ test("removing roles outside the shown page and replaying old selections are rej
   await api.handleProtectionComponent(old, f.client);
   assert.match(old.response.embeds[0].data.description, /Panel değişti/);
   assert.equal((await api.getLinkProtectionSettings(f.guild.id, true)).roleExemptions.link.length, 30);
+});
+
+test("protection system select menu does not label Anti-Nuke as Yakında", async () => {
+  const f = fixture();
+  const view = await openPanel(f);
+  const systemMenu = components(view).find((component) => component.custom_id === id(view, "select"));
+  assert.ok(systemMenu);
+  const antinukeOption = systemMenu.options.find((option) => option.value === "antinuke");
+  assert.ok(antinukeOption);
+  assert.equal(antinukeOption.label, "Anti-Nuke");
 });

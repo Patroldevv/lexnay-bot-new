@@ -37,7 +37,14 @@ export const config = {
   botName: "Lexnay",
   links: {
     supportServerUrl: process.env.SUPPORT_SERVER_URL ?? "",
-    voteUrl: process.env.VOTE_URL ?? ""
+    voteUrl: process.env.VOTE_URL ?? "",
+    privacyUrl: process.env.PRIVACY_URL ?? "",
+    termsUrl: process.env.TERMS_URL ?? ""
+  },
+  /** Global error notifications go to this channel; set ERROR_LOG_CHANNEL_ID empty to turn them off. */
+  errorLog: {
+    guildId: "1199989967921881200",
+    channelId: process.env.ERROR_LOG_CHANNEL_ID ?? "1571241316086718618"
   },
   databasePath: resolve(projectRoot, process.env.SQLITE_PATH ?? "data/lexnay.sqlite"),
   token: process.env.DISCORD_TOKEN ?? ""

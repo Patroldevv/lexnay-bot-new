@@ -1,3 +1,4 @@
+import { sendModerationDm } from "./moderationDmService.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { ChannelType, EmbedBuilder, PermissionFlagsBits as P, escapeMarkdown, type Guild, type GuildBasedChannel, type GuildMember, type User } from "discord.js";
@@ -10,9 +11,10 @@ import { jailBot, checkJailRole, syncJailChannel, privateRoomOverwrites, memberA
 import { sendOwnerModerationLog } from "./ownerPanel.js";
 import { logger } from "./logger.js";
 import { recordHealthEvent } from "./serverHealth.js";
+import { createModerationCaseAtomic } from "./moderationCaseStore.js";
 
 export type JailEntry = typeof jailEntries.$inferSelect;
-export type JailInput = { targetId: string; reason?: string; durationMs?: number };
+export type JailInput = { targetId: string; reason?: string; durationMs?: number; notifyDm?: boolean };
 export const maxJailDuration = 365 * 86_400_000;
 const busyGuilds = new Set<string>();
 let sweeping = false;
@@ -264,12 +266,28 @@ async function applyJailLocked(guild: Guild, actor: GuildMember, input: JailInpu
     // Reserve the target before any API change; a crash can safely replay this journal.
     await db.insert(jailEntries).values(entry);
     try {
-      await db.insert(moderationCases).values({ id: caseId, guildId: guild.id, type: "jail", targetId: target.id, moderatorId: actor.id,
-        caseNumber: sql`(select coalesce(max(case_number), 0) + 1 from moderation_cases where guild_id = ${guild.id})`,
-        globalCaseNumber: sql`(select coalesce(max(global_case_number), 0) + 1 from moderation_cases)`,
-        status: "pending", reason: input.reason?.trim() || settings.reason, durationMs: input.durationMs ?? null, expiresAt,
-        metadata: { jailRoleId: settings.roleId, originalRoles: roles,
-          ...(quarantine ? { source: "quarantine", accountCreatedAt: target.user.createdTimestamp, joinedAt: target.joinedTimestamp, accountAgeDays: settings.quarantineDays } : {}) } });
+      createModerationCaseAtomic({
+        id: caseId,
+        guildId: guild.id,
+        type: "jail",
+        targetId: target.id,
+        moderatorId: actor.id,
+        status: "pending",
+        reason: input.reason?.trim() || settings.reason,
+        durationMs: input.durationMs ?? null,
+        expiresAt,
+        metadata: {
+          jailRoleId: settings.roleId,
+          originalRoles: roles,
+          dmSuppressed: input.notifyDm === false,
+          ...(quarantine ? {
+            source: "quarantine",
+            accountCreatedAt: target.user.createdTimestamp,
+            joinedAt: target.joinedTimestamp,
+            accountAgeDays: settings.quarantineDays
+          } : {})
+        }
+      });
     } catch (error) {
       await db.delete(jailEntries).where(entryWhere(guild.id, target.id));
       throw error;
@@ -429,6 +447,11 @@ async function announceJail(guild: Guild, entry: JailEntry, settings: JailSettin
     const record = (await db.select().from(moderationCases).where(eq(moderationCases.id, entry.caseId)))[0];
     if (!record) return;
     const actorId = action === "jail" ? record.moderatorId : entry.releaseActorId ?? guild.client.user!.id;
+    if (action === "unjail" || record.metadata.dmSuppressed !== true) await sendModerationDm(guild, {
+      key: `jail:${entry.caseId}:${action}`, targetId: entry.userId, actorId, action,
+      reason: action === "jail" ? record.reason : entry.releaseReason ?? "Süre doldu", phase: "after",
+      durationMs: action === "jail" ? record.durationMs : null, caseId: entry.caseId, caseNumber: record.caseNumber
+    });
     const user = await guild.client.users.fetch(actorId).catch(() => guild.client.user!);
     const quarantined = record.metadata.source === "quarantine";
     const accountCreated = metadataTimestamp(record.metadata.accountCreatedAt);

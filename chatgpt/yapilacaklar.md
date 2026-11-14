@@ -3,18 +3,18 @@
 - [x] [SİSTEM 1] Temel Altyapı & Bot Çekirdeği
 - [ ] [SİSTEM 2] Bot Sahibi Özel Sunucu Yönetim & Arama Paneli (yapımda)
 - [ ] [SISTEM 3] Moderasyon Sistemleri
-- [ ] [SISTEM 4] Koruma Sistemleri
-- [ ] [SISTEM 5] HoneyPot Sistemi
+- [x] [SISTEM 4] Koruma Sistemleri (Tamamlandı: Link, Spam, Büyük Harf, Emoji, Mention, Webhook, Everyone, Yönetici Bildirim ve Anti-Nuke)
+- [x] [SISTEM 5] HoneyPot Sistemi (Tamamlandı: AI tuzak kartı, Components V2 paneli, otomatik kanal kurulumu, ceza infazı ve testleri)
 - [ ] [SISTEM 6] Kayıt Sistemi
 - [ ] [SISTEM 7] Ekonomi Sistemi
-- [ ] [SISTEM 8] Seviye Sistemi
+- [x] [SISTEM 8] Seviye Sistemi (uygulama/test/build tamamlandı; canlı Discord kabulü açık)
 - [ ] [SISTEM 9] Partnerlik Sistemi
 - [ ] [SISTEM 10] Özel Oda Sistemi
-- [ ] [SISTEM 11] Destek (Ticket) Sistemi
+- [x] [SISTEM 11] Destek (Ticket) Sistemi (Tamamlandı: Çoklu kategori, bilet içi kontroller, Discord dark mode HTML transcript, DM memnuniyet anketi, hibrit komutlar ve testleri)
 - [x] [SISTEM 12] Çekiliş Sistemi (çalışıyor; detaylı şart/shard testleri takipte)
 - [ ] [SISTEM 13] Sunucu Yedekleme Sistemi
 - [ ] [SISTEM 14] Sosyal Medya Bildirimleri
-- [ ] [SISTEM 15] Oto-Cevap Sistemi
+- [x] [SISTEM 15] Oto-Cevap Sistemi (Tamamlandı: Components V2 yönetim paneli, modal formlar, 4 eşleşme türü, değişkenler, cooldown, testleri ve build)
 - [ ] [SISTEM 16] Yardımcı & Diğer Modüller
 - [ ] [SISTEM 17] Normal Log Sistemi
 - [ ] [SISTEM 18] Global Log Sistemi
@@ -106,7 +106,7 @@
 - [x] Sıradaki moderasyon önceliği 2: `/unwarn` ve prefix `unwarn`; ceza ID veya kullanıcı ile uyarı pasife alma, yetkili/log/sicil kaydı kod tarafında tamamlandı.
 - [x] Sıradaki moderasyon önceliği 3: `/mod-sicil` ve prefix `sicil`; kullanıcı ceza geçmişini Components V2 ile sayfalı gösterme kod tarafında tamamlandı.
 - [x] Sıradaki moderasyon önceliği 4: `/ceza-bilgi` ve prefix `ceza`; tek ceza kaydını detaylı gösterme, Global ID/Ceza ID/işlem geçmişi kod tarafında tamamlandı.
-- [x] Sıradaki moderasyon önceliği 5: seçmeli ceza kategorileri ve ceza katlanma sistemi; warn/sicil tamamlandıktan sonra tüm ceza komutlarına bağlandı.
+- [x] Sıradaki moderasyon önceliği 5: seçmeli ceza kategorileri ve ceza katlanma sistemi; warn/sicil tamamlandıktan sonra tüm ceza komutlarına bağlandı. (Geliştirildi: 11 kategori, 3 şablon [standart, katı, hafif], 10dk spam timeout'u, detay kartı, autocomplete ve servis entegrasyonları tamamlandı.)
 - [ ] Moderasyon kalite işi: mevcut ban/unban/kick/timeout/mute/clear/lock/nick/tempban/jail komutlarının canlı Discord test matrisi ve edge-case notları.
 - [x] `/sunucu-saglik` ve prefix `saglik/sağlık/health`: son 24 saat sağlık paneli, koruma/ceza/üye/karantina özeti, yoğun kanal/kullanıcı ve ayar durumu.
 - [x] `/ban` ve prefix `ban`: kullanıcı seçimi veya ID ile banlama, opsiyonel süre, sebep, mesaj silme ayarı, onay paneli ve ceza sicili.
@@ -132,13 +132,13 @@
 - [x] `/neden` yardım paneli: tüm neden komutlarını listeler, tamamlanmayanların yanında `(yakında)` gösterir.
 - [x] `/neden komut:Neden yasaklandım` ve prefix `neden yasaklandım`: kullanıcının botun görebildiği sunucularda neden yasaklandığını sebepleriyle listeler veya belirli sunucu ID için kontrol yapar.
 - [x] `/sunucular-yasaklandığım`: eski liste akışı; Neden Sistemi içine dahil edildi.
-- [ ] `/neden-aramızda-değil` ve prefix `nedenaramızdadeğil`: üyenin sunucudan ayrılma sebebini gösterir.
-- [ ] Ayrılma sebebi türleri ayrılacak: kendi ayrıldı, atıldı, yasaklandı, bilinmiyor.
-- [ ] Kick/ban işlemleri moderation sicili ve Discord audit log ile eşleştirilecek.
+- [x] `/neden-aramızda-değil` ve prefix `nedenaramızdadeğil`: üyenin sunucudan ayrılma sebebini gösterir.
+- [x] Ayrılma sebebi türleri ayrılacak: kendi ayrıldı, atıldı, yasaklandı, bilinmiyor.
+- [x] Kick/ban işlemleri moderation sicili ve Discord audit log ile eşleştirilecek.
 - [ ] `/neden-ceza-yedim` ve prefix `nedencezayedim`: kullanıcının katıldığı tarihten itibaren timeout dahil yediği cezaları listeler.
 - [ ] Ceza listesinde sunucu ID, ceza türü, yetkili, tarih, süre ve sebep bilgileri gösterilecek.
-- [ ] Neden panelleri sayfalı olacak ve mümkün olan yerlerde Components V2 kullanılacak.
-- [ ] Kullanıcı kendisini sorguluyorsa özel cevapla görebilecek; başka birini sorguluyorsa moderasyon yetkisi gerekecek.
+- [x] Neden panelleri sayfalı olacak ve mümkün olan yerlerde Components V2 kullanılacak.
+- [x] Kullanıcı kendisini sorguluyorsa özel cevapla görebilecek; başka birini sorguluyorsa moderasyon yetkisi gerekecek.
 
 ### Gelişmiş Ceza Akışları
 
@@ -149,7 +149,7 @@
 - [x] Jail yeni hesap karantinası: varsayılan 30 gün, 1-365 gün ayarı, kalıcı katılım kuyruğu, bot kapalıyken katılım taraması, mevcut unjail ile kaldırma ve yeniden katılımda kalıcı yetkili onayı.
 - [ ] Karantina canlı kabulü: yeni hesabın gerçek katılımı, rolü olmayan üyenin rol iadesi/erişimi, bot kapalıyken katılım, eşzamanlı katılım ve unjail sonrası tekrar giriş.
 - [ ] Jail canlı kabul testi: test sunucusunda slash deploy, masaüstü/mobil panel, 200+ rol/kanal sayfalaması ve dropdown seçimleri, otomatik kurulum, gerçek kanal/kişisel izinler, ses koparma, yeniden katılım, bot kapalıyken süre dolması ve rol iadesi. Otomatik testler geçici SQLite ve Discord taklitleri kullanıyor.
-- [ ] Süreli rol sistemi: kullanıcıya belirli süre rol verme/alma, süre bitince otomatik geri alma, restart sonrası DB'den toparlama.
+- [x] Süreli rol sistemi: süreli rol verme, süre güncelleme, erken geri alma, süre dolumu ve restart sonrası DB'den toparlama. V2 panel ve hibrit komut eklendi; son yerel denetim tamamlandı (15 + 14 regresyon). Hedef etiket/ID ile alınır; üye dropdown’ı yoktur. Geçici rol alma/sonradan iade bu kapsamda değil; canlı kabul ayrıca açık.
 - [ ] Toplu rol sistemi: seçilen role, tüm üyelere, botlara veya filtrelenen üyelere toplu rol verme/alma; rate-limit kuyruğu ve onay paneliyle çalışacak.
 - [ ] Kara liste sistemi: sunucu içi blacklist, sebep kaydı ve blacklist kaldırma.
 - [ ] Ceza puanı sistemi: warn, mute, timeout, kick ve ban için puan karşılıkları.
@@ -188,11 +188,13 @@
 
 ### DM Bildirimleri
 
-- [ ] Ceza alan kullanıcıya DM gönderme ayarı olacak.
-- [ ] DM mesajı sunucu bazlı özelleştirilebilecek.
-- [ ] DM gönderilemezse logda belirtilecek.
-- [ ] Ban/kick gibi işlemden önce DM gönderilecek.
-- [ ] Timeout/mute/warn sonrası DM gönderilecek.
+**Tamamlandı — kaynak ve yerel test denetimi: 8 Kasım 2026.** `/ceza-dm` / prefix `ceza-dm`: V2 ayar paneli, ceza panellerinden özel kısayol, şablon/önizleme/kendine test, kalıcı teslimat kaydı ve mevcut Moderasyon kanalına hata logu. Denetimde yeni hata bulunmadı; 9 ilgili test dosyasında 116 senaryo başarılı. Canlı Discord kabulü ve slash deploy açık.
+
+- [x] Ceza alan kullanıcıya DM gönderme ayarı olacak.
+- [x] DM mesajı sunucu bazlı özelleştirilebilecek.
+- [x] DM gönderilemezse logda belirtilecek.
+- [x] Ban/kick gibi işlemden önce DM gönderilecek.
+- [x] Timeout/mute/warn sonrası DM gönderilecek.
 
 ### Veritabanı Planı
 
@@ -201,7 +203,7 @@
   - [x] `mute_mode`, `mute_role_id`, `mute_base_role_id` mute ayar kayıtları eklendi.
 - [x] `moderation_cases`: `id`, `guild_id`, `case_number`, `global_case_number`, `type`, `target_id`, `moderator_id`, `reason`, `duration_ms`, `status`, `created_at`, `expires_at`, `revoked_at`, `revoked_by`, `metadata_json`.
 - [x] `moderation_case_logs`: `id`, `case_id`, `guild_id`, `action`, `actor_id`, `data_json`, `created_at`.
-- [ ] `member_leave_logs`: `id`, `guild_id`, `user_id`, `reason_type`, `moderator_id`, `audit_log_id`, `reason`, `created_at`.
+- [x] `member_leave_logs`: `id`, `guild_id`, `user_id`, `user_tag`, `user_avatar_url`, `reason_type`, `reason`, `moderator_id`, `case_id`, `case_number`, `audit_entry_id`, `has_audit_permission`, `joined_at`, `left_at`, `metadata_json`.
 - [ ] `automod_events`: `id`, `guild_id`, `user_id`, `channel_id`, `rule_type`, `message_id`, `action`, `created_at`.
 
 ### Zamanlayıcı ve Dayanıklılık
@@ -289,10 +291,10 @@
 - [x] Link, Spam, Büyük Harf, Emoji, Mention ve @everyone/@here için bağımsız muaf rol listeleri; aranabilir rol ekleme, 25'li kaldırma sayfaları, sistem başına 100 rol ve onaylı temizleme.
 - [x] Muaf rollerin SQLite kalıcılığı, güncel üye rolü, değişen yetki/eski seçim, 220 rollü sunucu, silinen/yeniden adlandırılan roller ve muaf olaydan yönetici DM'si üretilmemesi test edildi. Webhooklar ve manuel müdahaleler bu muafiyetten etkilenmez.
 - [ ] Muaf rol ekleme/kaldırma ve büyük rol listelerinde arama/sayfalama görünümünü canlı Discord masaüstü/mobil istemcilerinde doğrula.
-- [ ] Anti-Nuke sistemi sonra aktif edilecek; şu an panelde yalnız `Planlandı/Yakında` olarak duracak ve hiçbir otomatik aksiyon almayacak.
-- [ ] Anti-Nuke kapsamı: rol/kanal silme, rol/kanal oluşturma spamı, toplu ban/kick, yönetici yetkisi verme, webhook saldırısı, bot ekleme ve sunucu ayarı değişiklikleri.
-- [ ] Anti-Nuke ayarları: güvenli roller/kullanıcılar, olay başına limit, zaman penceresi, uygulanacak ceza, geri alma ve log kanalı.
-- [ ] Anti-Nuke güvenliği: sunucu sahibi politikası netleştirilecek, bot rol hiyerarşisi kontrol edilecek, aynı olaya çift ceza engellenecek ve restart sonrası yarım işlemler tekrar değerlendirilecek.
+- [x] Anti-Nuke & Sunucu Baskını Koruması tamamlandı (`l!koruma` paneli, `/antinuke`, `l!antinuke`).
+- [x] Anti-Nuke kapsamı: rol/kanal silme, rol/kanal oluşturma spamı, toplu ban/kick, tehlikeli yönetici yetkisi verme, webhook saldırısı, yetkisiz bot ekleme ve sunucu ayarı değişiklikleri.
+- [x] Anti-Nuke ayarları: güvenli liste (whitelist kullanıcılar/roller), olay başına limit, kayan zaman penceresi (sliding window), uygulanacak ceza (Rolleri Al/Jail/Ban/Kick), geri alma (yetkisiz botu banla / yetkileri çek), yönetici DM alarmları ve log kanalı.
+- [x] Anti-Nuke güvenliği: sunucu sahibi politikası (tam muaf), bot rol hiyerarşisi kontrolü, audit log eşleştirmesi, aynı olaya çift ceza engelleme ve acil durum yönetici bildirimleri.
 - [x] Yönetici bildirim sistemi: sunucu sahibi/admin DM'leri, kalıcı olay gruplama, bildirim aralığı ve Test DM, teslim durumu.
 - [x] DM'den onaylı timeout ve webhook silme: güncel yetki/rol sırası, alıcı/mesaj/olay bağlama, revizyon, tekil işlem kaydı, shard yönlendirmesi ve restart kontrolü.
 - [ ] Yönetici bildirimlerini canlı Discord'da DM kapalı alıcı, farklı shard, timeout hiyerarşisi ve gerçek webhook ile doğrula.
@@ -352,17 +354,17 @@
   - [x] Yasak sebebi moderation sicili ve mümkünse Discord ban/audit log bilgisiyle gösterilecek.
   - [x] Belirli sunucu ID sorgusunda Lexnay sunucuda değilse veya kullanıcı yasaklı değilse ayrı cevap dönecek.
   - [x] Mevcut `sunucular-yasaklandığım` akışı bu sistemin parçası olarak değerlendirilecek.
-- [ ] `Neden aramızda değil`:
-  - [ ] Üyenin sunucudan ayrılma sebebi gösterilecek.
-  - [ ] Sebep türleri ayrılacak: atıldı, yasaklandı, kendi ayrıldı, bilinmiyor.
-  - [ ] Kick/ban işlemleri moderation sicili ve audit log kayıtlarıyla eşleştirilecek.
+- [x] `Neden aramızda değil`:
+  - [x] Üyenin sunucudan ayrılma sebebi gösterilecek.
+  - [x] Sebep türleri ayrılacak: atıldı, yasaklandı, kendi ayrıldı, bilinmiyor.
+  - [x] Kick/ban işlemleri moderation sicili ve audit log kayıtlarıyla eşleştirilecek.
 - [ ] `Neden ceza yedim`:
   - [ ] Sunucu ID ile kullanıcının katıldığı tarihten itibaren yediği cezalar listelenecek.
   - [ ] Timeout dahil tüm ceza türleri, yetkili, tarih, süre ve sebep bilgileriyle gösterilecek.
   - [ ] Liste sayfalı olacak ve ceza kayıtları sunucu bazlı `Ceza ID`, bot geneli `Global ID` bilgisiyle gösterilecek.
 - [ ] Gerekli eksik data:
-  - [ ] Üye ayrılma olayları için `member_leave_logs` tablosu tamamlanacak.
-  - [ ] Guild member leave event ile ayrılma sebebi tahmini/audit log eşleştirmesi yapılacak.
+  - [x] Üye ayrılma olayları için `member_leave_logs` tablosu tamamlanacak.
+  - [x] Guild member leave event ile ayrılma sebebi tahmini/audit log eşleştirmesi yapılacak.
   - [ ] Neden panelleri canlı Discord üzerinde test edilecek.
 
 ## SİSTEM 12 Çekiliş Sistemi Kapsamlı Plan
@@ -374,7 +376,7 @@
 - Düzenleme tarafında katılım butonu etiketi ve çekiliş bitince duyuru kanalı ayarı eklendi.
 - Çekiliş oluşturma önizleme paneli ve iptal butonu tamamlandı.
 - Katılımdan çıkma aynı katılım butonuna ikinci basışla çalışıyor.
-- Seviye şartı UI ve DB tarafında aktif; gerçek seviye verisi SİSTEM 8 tamamlanınca sayaçlara beslenecek.
+- Yeni çekilişlerde seviye şartı gerçek `level_profiles` seviyesini okur; önceden oluşturulmuş çekilişler eski sayaç davranışını korur.
 - Çekiliş Boost sistemi server/rol/davet/mesaj/ses kat sayılarıyla aktif edildi.
 - Aktif çekilişler paneline katılımcı sayısı, katılımcıları görüntüle butonu ve sayfalama eklendi.
 - Kazanan seçimi bitirme anında şart kontrolünden tekrar geçiriliyor; şartı sonradan kaybeden veya geçersizleşen katılımcılar eleniyor.
@@ -489,8 +491,8 @@
 - [x] Durum zorunluluğu:
   - [x] Kullanıcı durumunda belirli metin/link/tag arama şartı olacak.
   - [x] Presence intent durum şartı için açıldı; Developer Portal tarafında da açık olmalı.
-- [ ] Seviye şartı:
-  - [ ] SİSTEM 8 Seviye Sistemi tamamlandıktan sonra aktif edilecek.
+- [x] Seviye şartı:
+  - [x] Yeni çekilişler gerçek seviye profilini kullanır; eski çekilişlerde geriye uyumlu sayaç davranışı korunur.
   - [x] Veritabanı alanı ve UI yeri hazırlandı.
 - [x] Seste aktiflik zorunluluğu:
   - [x] Belirli süre ses kanalında aktif kalma şartı olacak.
@@ -615,14 +617,15 @@
 
 ## SİSTEM 8 Seviye / Rank Sistemi
 
-- [ ] Rank komutu eklenecek; kullanıcının seviye, XP, sıralama ve ilerleme bilgisi gösterilecek.
-- [ ] Rank kartı görsel/canvas veya şık panel formatında hazırlanacak.
-- [ ] Sunucu sıralaması ve top rank listesi eklenecek.
-- [ ] Metin XP ve ses XP ayrı ayrı takip edilecek.
-- [ ] XP kazancı spam korumalı ve RAM dostu DB tabanlı çalışacak.
-- [ ] Seviye rol ödülleri panelden ayarlanabilecek.
-- [ ] Çekiliş seviye şartı bu sistem tamamlanınca gerçek seviye verisine bağlanacak.
-- [ ] Rank sistemi canlı Discord üzerinde mesaj/ses XP ve rol ödülü akışıyla test edilecek.
+- [x] Rank komutu: seviye, metin/ses XP, sıralama ve ilerleme bilgisi; Components V2 ve merkezi Discord ikonları.
+- [x] Sunucu sıralaması, sayfalama ve üyelik kontrolü.
+- [x] Atomik cooldown'lu metin XP ve kalıcı oturumlu ses XP; günlük ses tavanı, hariç kanal/roller.
+- [x] V2 yönetim paneli; XP aralığı, eğri, cooldown, ses tavanı, yönetici rolleri ve bildirim şablonu.
+- [x] Seviye rol ödülleri, birikimli/en yüksek mod, eski ödülü kaldırma ve kalıcı yeniden deneme.
+- [x] Güncel yetkili kontrolü ve tek kullanımlık onayla XP ekleme/çıkarma ve profil sıfırlama.
+- [x] Yeni çekilişlerde seviye şartı gerçek profil verisine bağlandı; eski çekiliş davranışı korunuyor.
+- [x] Canvas rank kartı: 1200×500 PNG, avatar/baş harf, Türkçe font, XP barı ve V2 Media Gallery; yenilemede ek değişimi, sıralamada temizleme ve metin görünümüne hata dönüşü.
+- [ ] Slash deploy ve canlı Discord masaüstü/mobil, gerçek rol hiyerarşisi, çoklu shard/restart ve yoğun ses trafiği kabulü (yayın öncesi dış ortam doğrulaması).
 
 ## SİSTEM 9 Davet Takibi
 
@@ -636,12 +639,44 @@
 
 ## SİSTEM 16 Yardımcı & Diğer Modüller
 
+- [x] AFK (Klavyeden Uzakta) Sistemi: `/afk [sebep]` ve `l!afk [sebep]` hibrit komutları, global AFK kalıcılığı (`afk_users`), Components V2 giriş/dönüş/etiket kartları.
+- [x] AFK takma ad yönetimi: `[AFK]` ön eki ekleme (32 karakter sınırına uygun kesme), yetki/hiyerarşi koruması ve dönüşte orijinal ada iade.
+- [x] AFK'dan çıkış koruması: 5 saniyelik minimum koruma süresi (`AFK_GRACE_PERIOD_MS`), `l!afk` komutuyla bozulmama ve 8 saniyede otomatik silinen hoş geldin kartı.
+- [x] AFK etiketleme bildirimi: Etiketlenen AFK üyenin sebebi ve süresini bildirme, 8 saniyede otomatik silme ve 10 saniyelik kanal+kullanıcı cooldown koruması.
+- [x] `tests/afk.test.mjs` (9/9 test), `typecheck` ve `build` tam başarı.
 - [ ] Doğum günü sistemi eklenecek; kullanıcı doğum günü tarihi kaydı, listeleme, yaklaşan doğum günleri ve kutlama kanalı ayarı olacak.
 - [ ] Not sistemi eklenecek; kişisel veya sunucu bazlı not ekleme, silme, listeleme ve arama desteklenecek.
 - [ ] Hatırlatıcı sistemi eklenecek; tek seferlik ve tekrarlı hatırlatıcılar DB'de tutulup zamanı gelince kullanıcıya veya kanala bildirilecek.
 - [ ] Sunucu istatistik sistemi eklenecek; üye, bot, kanal, rol, boost, mesaj/ses aktivitesi gibi özetler panelde gösterilecek.
-- [ ] Tag sistemi eklenecek; sunucu tagı/ekip tagı takibi, tag alan/bırakan logu ve tag rolü otomasyonu olacak.
-- [ ] Menü rol sistemi eklenecek; select menüyle rol alma/verme panelleri kurulabilecek.
-- [ ] Buton rol sistemi eklenecek; butonla rol alma/verme panelleri kurulabilecek.
-- [ ] Menü & buton rol panelleri çoklu rol, tek seçim, zorunlu seçim, rol kaldırma ve loglama modlarını destekleyecek.
+- [x] Sunucu Tagı ödülü: üye profilindeki `identityGuildId` bu sunucuyla eşleşince seçili rol ve/veya mesaj verilir; tag kalkınca yalnızca botun verdiği rol kaldırılır. V2 panelden sistem/rol/mesaj aç-kapat, rol/kanal seçimi ve mesaj şablonu ayarlanır.
+- [x] Menü rol sistemi: kalıcı V2 mesajı, 4×15 seçim, kişisel sayfalama ve grup bazlı rol alma/kaldırma.
+- [x] Buton rol sistemi: 20 rol/sayfa, kişisel rol durumu, al/kaldır ve tek rol davranışı.
+- [x] Menü/buton rol yönetimi: 25 panel/sunucu, 100 rol/panel, taslak/yayın ayrımı, modlar, min/max seçim, gerekli/yasaklı roller, log, önizleme, durdurma ve onaylı silme.
+- [ ] Rol panelleri slash deploy ve gerçek Discord masaüstü/mobil, izin/hiyerarşi ve restart kabulü.
 - [ ] Yardımcı modüller sunucu bazlı ayarlanacak; her modül ayrı aç/kapat ayarına sahip olacak.
+
+## SİSTEM 15 Oto-Cevap & Özel Tetikleyiciler
+
+- [x] `!oto-cevap` ve `/oto-cevap` ile Components V2 Master Yönetim Paneli.
+- [x] Modal form ile yeni oto-cevap ekleme (`lexnay-ar:open-add-modal`).
+- [x] Sayfalı oto-cevap listeleme ve StringSelectMenu ile detay/düzenleme/silme.
+- [x] 4 farklı eşleşme türü: Tam Eşleşme (`exact`), İçerir (`contains`), İle Başlar (`startsWith`), İle Biter (`endsWith`).
+- [x] Dinamik değişken şablonları: `{user}`, `{user.name}`, `{guild.name}`, `{guild.memberCount}`, `{channel}`, `{prefix}`.
+- [x] Yanıt modları: Mesaja Yanıt (`reply`), Kanala Gönder (`send`), Özel Mesaj (`dm`).
+- [x] Tetikleyici mesajı otomatik silme seçeneği (`deleteTrigger`).
+- [x] Spam önleme ve cooldown motoru (sunucu + kullanıcı + tetikleyici bazlı bellek içi sayaç).
+- [x] Muaf kanal ve muaf rol filtreleri.
+- [x] Hızlı ayarlar paneli: Cooldown döndürme, varsayılan yanıt modu, mesaj silme toggle.
+- [x] Hibrit CLI komutları: `!oto-cevap ekle`, `!oto-cevap sil`, `!oto-cevap liste`, `!oto-cevap aç/kapat`.
+- [x] `tests/autoResponder.test.mjs` (8/8 test), `typecheck` ve `build` tam başarı.
+
+## Gelişmiş Yardım — 8 Kasım 2026
+
+- [x] V2 dinamik yardım, kategori/sistem/bilgi menüleri, arama, komut detayları ve özel ikonlar tamamlandı. Son kaynak/yerel denetimi tamamlandı: 16 yardım + 29 ilgili regresyon başarılı; arama, gerçek ephemeral kontrolü ve hata metni sınırı düzeltildi.
+- [ ] Slash arama alanı deploy ve canlı Discord masaüstü/mobil kabulü.
+
+## Karşılama — 8 Kasım 2026
+
+- [x] V2 karşılama/ayrılma/DM paneli, kalıcı ayarlar, şablon/görünüm/kanal seçimi, güvenli önizleme/deneme ve kalıcı idempotent teslimat tamamlandı.
+- [x] Son tam denetim tamamlandı: 27 karşılama + 131 regresyon (158 senaryo), typecheck/build/diff başarılı. Bekleyen leave→rejoin bildirimi düzeltildi; iki mesaj biçimi, eski ayar uyumluluğu ve panel yarışları doğrulandı.
+- [ ] Slash deploy ve canlı Discord giriş/ayrılma/DM, masaüstü/mobil kabulü.

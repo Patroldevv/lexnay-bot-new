@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, isNull, lte } from "drizzle-orm";
+import { and, asc, inArray, eq, isNull, lte } from "drizzle-orm";
 import {
   ButtonStyle,
   ChannelType,
@@ -25,6 +25,7 @@ import type { LexnayClient } from "../client/LexnayClient.js";
 import { componentsV2Flags, container, section, textDisplay, thumbnail } from "./componentsV2.js";
 import {
   formatRequirements,
+  primeGuildInviteSnapshot,
   parseRequirements,
   setRequirement,
   validateGiveawayRequirements,
@@ -1303,6 +1304,7 @@ export async function handleGiveawayModal(
     requirements: {},
     boostRules: {},
     metadata: cleanObject({
+      levelSource: "profile",
       entryButtonLabel: entryButtonLabel ? entryButtonLabel.slice(0, 80) : undefined
     }),
     startsAt: now,
@@ -2957,6 +2959,9 @@ async function startGiveaway(
     return;
   }
 
+  // Counting invites starts from this moment, so the first snapshot is taken now.
+  if (interaction.guild && (parseRequirements(giveaway.requirements).invites ?? 0) > 0) void primeGuildInviteSnapshot(interaction.guild);
+
   await logGiveawayAction(guildId, giveaway.id, interaction.user.id, "start", {
     channelId: giveaway.channelId,
     messageId: message.id
@@ -3179,8 +3184,11 @@ async function finalizeGiveaway(
 export async function sweepExpiredGiveaways(client: LexnayClient, guildId?: string): Promise<number> {
   giveawayLogClient = client;
 
-  await recoverStaleStartingGiveaways();
-  await recoverActiveGiveawaysWithoutMessages();
+  const ownedGuildIds = client.shard ? [...client.guilds.cache.keys()] : null;
+  if (ownedGuildIds?.length === 0 || (ownedGuildIds && guildId && !ownedGuildIds.includes(guildId))) return 0;
+  const scope = ownedGuildIds ? inArray(giveaways.guildId, ownedGuildIds) : undefined;
+  await recoverStaleStartingGiveaways(scope);
+  await recoverActiveGiveawaysWithoutMessages(scope);
 
   let completedCount = 0;
   let batchCount = 0;
@@ -3191,9 +3199,8 @@ export async function sweepExpiredGiveaways(client: LexnayClient, guildId?: stri
       .select()
       .from(giveaways)
       .where(
-        guildId
-          ? and(eq(giveaways.guildId, guildId), eq(giveaways.status, "active"), lte(giveaways.endsAt, new Date()))
-          : and(eq(giveaways.status, "active"), lte(giveaways.endsAt, new Date()))
+        and(scope, guildId ? eq(giveaways.guildId, guildId) : undefined,
+          eq(giveaways.status, "active"), lte(giveaways.endsAt, new Date()))
       )
       .limit(25)
       .catch((error) => {
@@ -3217,17 +3224,17 @@ export async function sweepExpiredGiveaways(client: LexnayClient, guildId?: stri
     }
   }
 
-  await repairCompletedGiveawayMessages(client, guildId);
+  await repairCompletedGiveawayMessages(client, guildId, scope);
 
   return completedCount;
 }
 
-async function repairCompletedGiveawayMessages(client: LexnayClient, guildId?: string): Promise<void> {
+async function repairCompletedGiveawayMessages(client: LexnayClient, guildId?: string, scope?: ReturnType<typeof inArray>): Promise<void> {
   const [endedGiveaways, cancelledGiveaways] = await Promise.all([
     db
       .select()
       .from(giveaways)
-      .where(guildId ? and(eq(giveaways.guildId, guildId), eq(giveaways.status, "ended")) : eq(giveaways.status, "ended"))
+      .where(and(scope, guildId ? eq(giveaways.guildId, guildId) : undefined, eq(giveaways.status, "ended")))
       .catch((error) => {
         logger.warn(`Bitmiş çekiliş mesajları onarım için alınamadı: ${formatErrorCode(error)}`);
         return [];
@@ -3235,7 +3242,7 @@ async function repairCompletedGiveawayMessages(client: LexnayClient, guildId?: s
     db
       .select()
       .from(giveaways)
-      .where(guildId ? and(eq(giveaways.guildId, guildId), eq(giveaways.status, "cancelled")) : eq(giveaways.status, "cancelled"))
+      .where(and(scope, guildId ? eq(giveaways.guildId, guildId) : undefined, eq(giveaways.status, "cancelled")))
       .catch((error) => {
         logger.warn(`İptal çekiliş mesajları onarım için alınamadı: ${formatErrorCode(error)}`);
         return [];
@@ -3288,12 +3295,12 @@ async function sweepExpiredGiveawaysForPanel(client: LexnayClient, guildId: stri
   }
 }
 
-async function recoverStaleStartingGiveaways(): Promise<void> {
+async function recoverStaleStartingGiveaways(scope?: ReturnType<typeof inArray>): Promise<void> {
   const staleDate = new Date(Date.now() - 5 * 60_000);
   const recovered = await db
     .update(giveaways)
     .set({ status: "draft", updatedAt: new Date() })
-    .where(and(eq(giveaways.status, "starting"), lte(giveaways.updatedAt, staleDate)))
+    .where(and(scope, eq(giveaways.status, "starting"), lte(giveaways.updatedAt, staleDate)))
     .returning()
     .catch((error) => {
       logger.warn(`Başlatılırken yarım kalan çekilişler toparlanamadı: ${formatErrorCode(error)}`);
@@ -3305,12 +3312,12 @@ async function recoverStaleStartingGiveaways(): Promise<void> {
   }
 }
 
-async function recoverActiveGiveawaysWithoutMessages(): Promise<void> {
+async function recoverActiveGiveawaysWithoutMessages(scope?: ReturnType<typeof inArray>): Promise<void> {
   const staleDate = new Date(Date.now() - 2 * 60_000);
   const staleGiveaways = await db
     .select()
     .from(giveaways)
-    .where(and(eq(giveaways.status, "active"), isNull(giveaways.messageId), lte(giveaways.updatedAt, staleDate)))
+    .where(and(scope, eq(giveaways.status, "active"), isNull(giveaways.messageId), lte(giveaways.updatedAt, staleDate)))
     .catch((error) => {
       logger.warn(`Mesajsız aktif çekilişler toparlanamadı: ${formatErrorCode(error)}`);
       return [];

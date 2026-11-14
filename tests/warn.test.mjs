@@ -146,7 +146,8 @@ test("startWarnConfirmation creates confirmation panel for authorized staff", as
   assert.ok(embed.data.title?.includes("uyarmak istiyor musun?"));
   assert.equal(payload.components?.length, 1);
   const buttons = payload.components[0].components;
-  assert.equal(buttons.length, 2);
+  assert.equal(buttons.length, 3);
+  assert.equal(buttons[2].label, "Ceza DM");
   assert.ok(buttons[0].custom_id.includes(":yes"));
   assert.ok(buttons[1].custom_id.includes(":no"));
 });
@@ -267,4 +268,42 @@ test("second warn increments active warn count", async () => {
   }, f.guild.client);
 
   assert.ok(updatePayload2.embeds[0].data.description.includes("Toplam Aktif Uyarı: **2**"));
+});
+
+test('ceza DM off suppresses notification while a DM failure never cancels the warning', async () => {
+ const { saveModerationDmSettings } = await import('../src/utils/moderationDmService.ts');
+ const { sqlite } = await import('../src/database/index.ts');
+ for (const enabled of [false, true]) {
+  const f = fixture(); let sends = 0;
+  f.target.user.send = async () => { sends++; throw { code: 50007 }; };
+  await saveModerationDmSettings(f.guild.id, { enabled });
+  const s = source(f); await mod.startWarnConfirmation(s.message, f.guild.client, { targetId: f.target.id, reason: 'Test' });
+  const interaction = { customId: s.sent[0].payload.components[0].components[0].custom_id, user: f.moderator.user, guild: f.guild, deferUpdate: async () => {}, editReply: async () => {}, reply: async () => {} };
+  await mod.handleModerationComponent(interaction, f.guild.client);
+  assert.equal(sends, enabled ? 1 : 0);
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM moderation_cases WHERE guild_id=? AND type=?').get(f.guild.id, 'warn').n, 1);
+  assert.equal(sqlite.prepare('SELECT status FROM moderation_dm_deliveries WHERE guild_id=?').get(f.guild.id).status, enabled ? 'failed' : 'disabled');
+ }
+});
+
+test('ban notification precedes the ban and explicitly describes a pending action', async () => {
+ const f = fixture(), order = [], s = source(f);
+ f.moderator.permissions = new PermissionsBitField(P.BanMembers);
+ f.target.user.send = async p => { order.push('dm'); assert.match(JSON.stringify(p), /Uygulanacak/); };
+ f.guild.bans.create = async () => { order.push('ban'); };
+ await mod.startBanConfirmation(s.message, f.guild.client, { targetId: f.target.id, reason: 'Ban order test' });
+ const i = { customId: s.sent[0].payload.components[0].components[0].custom_id, user: f.moderator.user, guild: f.guild, deferUpdate: async () => {}, editReply: async () => {}, reply: async () => {} };
+ await mod.handleModerationComponent(i, f.guild.client);
+ assert.deepEqual(order, ['dm', 'ban']);
+});
+
+test('expired tempban sends a removal notification only after unban succeeds', async () => {
+ const f = fixture(), order = [];
+ f.guild.bans.remove = async () => { order.push('unban'); };
+ f.target.user.send = async p => { order.push('dm'); assert.match(JSON.stringify(p), /Kaldırıldı/); };
+ await db.insert(moderationCases).values({ id: 'dm-expire-case', guildId: f.guild.id, caseNumber: 1, globalCaseNumber: 1, targetId: f.target.id, moderatorId: f.moderator.id, type: 'tempban', status: 'active', reason: 'expiry', durationMs: 1000, expiresAt: new Date(Date.now() - 60000) });
+ assert.equal(await mod.sweepExpiredModerationCases(f.guild.client), 1);
+ assert.deepEqual(order, ['unban', 'dm']);
+ assert.equal(await mod.sweepExpiredModerationCases(f.guild.client), 0);
+ assert.equal(order.length, 2);
 });

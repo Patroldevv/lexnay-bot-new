@@ -41,6 +41,7 @@ const command: LexnayCommand = {
         opt
           .setName("kategori")
           .setDescription("İhlal edilen ceza kategorisi ID'si (boş bırakılırsa seçim menüsü açılır).")
+          .setAutocomplete(true)
           .setRequired(false)
       )
       .addStringOption((opt) =>
@@ -51,6 +52,25 @@ const command: LexnayCommand = {
           .setRequired(false)
       )
       .toJSON(),
+    async autocomplete(interaction) {
+      const focused = interaction.options.getFocused(true);
+      if (focused.name === "kategori") {
+        const guild = interaction.guild;
+        if (!guild) return interaction.respond([]);
+        const categories = await getPunishmentCategories(guild.id);
+        const query = focused.value.toLowerCase();
+        const activeCategories = categories.filter((c) => c.enabled);
+        const filtered = activeCategories.filter(
+          (c) => c.id.toLowerCase().includes(query) || c.name.toLowerCase().includes(query)
+        ).slice(0, 25);
+        await interaction.respond(
+          filtered.map((c) => ({
+            name: `${c.name} (${c.id})`,
+            value: c.id
+          }))
+        );
+      }
+    },
     async execute(interaction, client) {
       const guild = interaction.guild;
       if (!guild) {

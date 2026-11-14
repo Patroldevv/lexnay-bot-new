@@ -1,6 +1,7 @@
 import { pathToFileURL } from "node:url";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
+import type { ClientEvents } from "discord.js";
 import type { LexnayClient } from "../client/LexnayClient.js";
 import type { LexnayEvent } from "../types/event.js";
 import { logger } from "../utils/logger.js";
@@ -23,10 +24,18 @@ export async function loadEvents(client: LexnayClient, eventsPath: string): Prom
       continue;
     }
 
+    const execute = async (...args: ClientEvents[typeof event.name]): Promise<void> => {
+      try {
+        await event.execute(client, ...args);
+      } catch (error) {
+        logger.error(`Event failed: ${event.name}`, error);
+      }
+    };
+
     if (event.once) {
-      client.once(event.name, (...args) => event.execute(client, ...args));
+      client.once(event.name, execute);
     } else {
-      client.on(event.name, (...args) => event.execute(client, ...args));
+      client.on(event.name, execute);
     }
 
     loadedEventNames.push(event.name);

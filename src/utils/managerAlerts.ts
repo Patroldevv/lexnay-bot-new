@@ -8,13 +8,14 @@ import type { LexnayClient } from "../client/LexnayClient.js";
 import { db } from "../database/index.js";
 import {
   managerAlertActions as actions, managerAlertDeliveries as deliveries, managerAlertIncidents as incidents,
-  managerAlertState as states, moderationCaseLogs, moderationCases, protectionSettings
+  managerAlertState as states, protectionSettings
 } from "../database/schema/index.js";
 import { emojiler, emojiMention, type LexnayEmoji } from "../emojiler.js";
 import { logProtectionEvent, safeLogText } from "./guildLogDelivery.js";
 import { logger } from "./logger.js";
 import { isOwner } from "./ownerOnly.js";
 import { acquireProtectionAction } from "./protectionActionLock.js";
+import { createModerationCaseAtomic } from "./moderationCaseStore.js";
 
 const prefix = "lexnay-alert";
 const hour = 3_600_000;
@@ -455,12 +456,23 @@ async function intervene(guild: Guild, actor: GuildMember, incident: Incident, k
 
 async function saveTimeoutCase(guild: Guild, actor: GuildMember, target: GuildMember, operation: AlertAction, incident: Incident): Promise<void> {
   const now = new Date();
-  const [record] = await db.insert(moderationCases).values({ id: operation.id, guildId: guild.id,
-    caseNumber: sql`(select coalesce(max(case_number), 0) + 1 from moderation_cases where guild_id = ${guild.id})`,
-    globalCaseNumber: sql`(select coalesce(max(global_case_number), 0) + 1 from moderation_cases)`,
-    type: "timeout", targetId: target.id, moderatorId: actor.id, reason: "Yönetici bildirimi: " + incident.reason,
-    durationMs: operation.until! - operation.createdAt, expiresAt: new Date(operation.until!), createdAt: now,
-    metadata: { source: "manager-alert", incidentId: incident.id, targetTag: target.user.tag } }).onConflictDoNothing().returning();
-  if (record) await db.insert(moderationCaseLogs).values({ id: randomUUID(), caseId: record.id, guildId: guild.id,
-    action: "timeout", actorId: actor.id, data: { targetId: target.id, incidentId: incident.id, caseNumber: record.caseNumber, globalCaseNumber: record.globalCaseNumber }, createdAt: now });
+  createModerationCaseAtomic({
+    id: operation.id,
+    guildId: guild.id,
+    type: "timeout",
+    targetId: target.id,
+    moderatorId: actor.id,
+    reason: "Yönetici bildirimi: " + incident.reason,
+    durationMs: operation.until! - operation.createdAt,
+    expiresAt: new Date(operation.until!),
+    createdAt: now,
+    metadata: { source: "manager-alert", incidentId: incident.id, targetTag: target.user.tag },
+    onConflictIgnore: true,
+    buildLogs: ({ caseNumber, globalCaseNumber }) => [{
+      action: "timeout",
+      actorId: actor.id,
+      data: { targetId: target.id, incidentId: incident.id, caseNumber, globalCaseNumber },
+      createdAt: now
+    }]
+  });
 }
