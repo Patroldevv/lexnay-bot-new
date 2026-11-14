@@ -79,3 +79,21 @@ test("lifecycle events are green, critical ones red, and nothing happens when no
   assert.equal(sent[0].components[0].accent_color, 0x57f287); assert.equal(sent[1].components[0].accent_color, 0xed4245);
   assert.equal(config.errorLog.guildId, "1199989967921881200"); assert.equal(config.errorLog.channelId, "1571241316086718618");
 });
+
+test("repeated already-acknowledged errors raise one duplicate-instance warning per hour", async () => {
+  const { sent } = install();
+  reporter.noteDuplicateAcknowledgement(1_000_000); reporter.noteDuplicateAcknowledgement(1_001_000);
+  await flush(); assert.equal(sent.length, 0, "two are not enough to suspect anything");
+  reporter.noteDuplicateAcknowledgement(1_002_000);
+  await flush(); assert.equal(sent.length, 1); assert.match(JSON.stringify(sent[0]), /Çift Bot Örneği/); assert.equal(sent[0].components[0].accent_color, 0xed4245);
+  for (let i = 0; i < 5; i++) reporter.noteDuplicateAcknowledgement(1_003_000 + i);
+  await flush(); assert.equal(sent.length, 1, "no second warning inside the hour");
+  reporter.noteDuplicateAcknowledgement(1_000_000 + 61 * 60_000); reporter.noteDuplicateAcknowledgement(1_000_000 + 61 * 60_000 + 1); reporter.noteDuplicateAcknowledgement(1_000_000 + 61 * 60_000 + 2);
+  await flush(); assert.equal(sent.length, 2, "and one again later if it keeps happening");
+});
+
+test("spread-out acknowledgements over a long time never trigger the warning", async () => {
+  const { sent } = install();
+  for (let i = 0; i < 6; i++) reporter.noteDuplicateAcknowledgement(2_000_000 + i * 11 * 60_000);
+  await flush(); assert.equal(sent.length, 0);
+});

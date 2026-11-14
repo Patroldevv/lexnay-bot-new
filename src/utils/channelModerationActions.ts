@@ -455,7 +455,7 @@ function formatSlowmode(seconds: number): string {
 function formatAuditReason(reason: string, actorId: string): string {
   const suffix = ` | Yetkili: <@${actorId}>`;
   const maxReasonLength = Math.max(1, 512 - suffix.length);
-  return `${reason.slice(0, maxReasonLength)}${suffix}`;
+  return `${clip(reason, maxReasonLength)}${suffix}`;
 }
 
 function formatDateTime(date: Date): string {

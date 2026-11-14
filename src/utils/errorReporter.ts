@@ -83,6 +83,24 @@ export function reportError(message: string, error?: unknown): void {
   } finally { reporting = false; }
 }
 
+const acknowledgements: number[] = [];
+let lastDuplicateWarning = Number.NEGATIVE_INFINITY;
+const duplicateWindowMs = 10 * 60_000, duplicateWarnEveryMs = 60 * 60_000;
+
+/**
+ * Discord answers 40060 when an interaction was already acknowledged. A few of them in a short time means
+ * another process with the same token answered first, so the owner is told once an hour.
+ */
+export function noteDuplicateAcknowledgement(now = Date.now()): void {
+  if (!options) return;
+  acknowledgements.push(now);
+  while (acknowledgements.length && now - acknowledgements[0]! > duplicateWindowMs) acknowledgements.shift();
+  if (acknowledgements.length < 3 || now - lastDuplicateWarning < duplicateWarnEveryMs) return;
+  lastDuplicateWarning = now;
+  reportEvent("Çift Bot Örneği Şüphesi",
+    "Son 10 dakikada birden fazla etkileşim \"zaten yanıtlandı\" hatası verdi. Aynı bot token'ıyla başka bir yerde (bilgisayar, ikinci sunucu) bir örnek daha çalışıyor olabilir; her tıklamayı ikisi birden yanıtlamaya çalışır, komutlar iki kez uygulanabilir. Fazla olanı durdurun.", true);
+}
+
 /** Lifecycle notices such as a shard going down or coming up. */
 export function reportEvent(title: string, text: string, critical = false): void {
   if (!options) return;
@@ -95,7 +113,7 @@ export function installErrorReporter(next: ReporterOptions): void {
 }
 
 export function resetErrorReporter(): void {
-  options = null; seen.clear(); sentAt = []; suppressedByCap = 0; chain = Promise.resolve(); reporting = false;
+  options = null; acknowledgements.length = 0; lastDuplicateWarning = Number.NEGATIVE_INFINITY; seen.clear(); sentAt = []; suppressedByCap = 0; chain = Promise.resolve(); reporting = false;
   setErrorListener(null);
 }
 

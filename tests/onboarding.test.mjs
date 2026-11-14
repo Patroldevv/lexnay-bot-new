@@ -140,3 +140,24 @@ test("the invite asks for specific permissions instead of Administrator", () => 
   const url = new URL(panel.inviteUrl());
   assert.equal(url.searchParams.get("permissions"), String(panel.recommendedPermissions.bitfield)); assert.notEqual(url.searchParams.get("permissions"), "8");
 });
+
+test("an interaction another process already answered is ignored quietly instead of logged as a failure", async () => {
+  const event = (await import("../src/events/interactionCreate.ts")).default;
+  const f = guildFixture(); const admin = f.member("640000000000000099", [P.ManageGuild]);
+  const answered = Object.assign(new Error("Interaction has already been acknowledged."), { code: 40060 });
+  const errors = []; const original = console.error; console.error = (...args) => errors.push(args.join(" "));
+  try {
+    const i = buttonInteraction(f, admin.id, "lexnay-onboard:approve");
+    i.update = async () => { throw answered; }; i.replied = false;
+    await event.execute({}, i);
+  } finally { console.error = original; }
+  assert.equal(errors.length, 0, "no error line for a duplicate answer");
+  const real = Object.assign(new Error("boom"), { code: 50035 });
+  const logged = []; console.error = (...args) => logged.push(args.join(" "));
+  try {
+    const j = buttonInteraction(f, admin.id, "lexnay-onboard:approve");
+    j.update = async () => { throw real; }; j.reply = async () => {}; j.followUp = async () => {};
+    await event.execute({}, j);
+  } finally { console.error = original; }
+  assert.ok(logged.some((line) => /Onay paneli işlenemedi/.test(line)), "other failures are still logged");
+});

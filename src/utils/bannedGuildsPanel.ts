@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { desc, eq } from "drizzle-orm";
 import {
   AuditLogEvent,
@@ -704,7 +705,7 @@ function normalizePanelText(value: string, maxLength: number): string {
     return normalized;
   }
 
-  return `${normalized.slice(0, maxLength - 3)}...`;
+  return `${clip(normalized, maxLength - 3)}...`;
 }
 
 function escapeMarkdown(value: string): string {

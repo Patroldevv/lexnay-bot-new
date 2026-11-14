@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import {
   ButtonStyle,
   MessageFlags,
@@ -598,7 +599,7 @@ function normalizePanelText(value: string, maxLength: number): string {
     return normalized;
   }
 
-  return `${normalized.slice(0, maxLength - 3)}...`;
+  return `${clip(normalized, maxLength - 3)}...`;
 }
 
 function escapeMarkdown(value: string): string {

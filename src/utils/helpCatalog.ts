@@ -1,3 +1,4 @@
+import { clip } from "./text.js";
 import { PermissionsBitField } from "discord.js";
 import type { LexnayCommand } from "../types/command.js";
 import type { LexnayClient } from "../client/LexnayClient.js";
@@ -11,7 +12,7 @@ export function helpCatalog(client: Pick<LexnayClient,"commands"|"prefixCommands
  return [...commands].filter(c=>!c.ownerOnly||config.ownerIds.includes(owner)).map(command=>{
   const name=command.slash?.data.name??command.prefix?.names[0]??"";
   const raw=command.help?.category??"Diğer";
-  return {name,category:(categories[raw]??raw).slice(0,100),description:command.help?.description??command.slash?.data.description??"Prefix komutu; kullanım bilgisi detayda gösterilir.",aliases:command.prefix?.names??[],command};
+  return {name,category:clip(categories[raw]??raw,100),description:command.help?.description??command.slash?.data.description??"Prefix komutu; kullanım bilgisi detayda gösterilir.",aliases:command.prefix?.names??[],command};
  }).filter(e=>e.name).sort((a,b)=>a.category.localeCompare(b.category,"tr")||a.name.localeCompare(b.name,"tr"));
 }
 export function searchHelp(entries: HelpEntry[],query: string) {
