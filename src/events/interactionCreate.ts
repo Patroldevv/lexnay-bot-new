@@ -69,6 +69,7 @@ import {
   isTicketComponent
 } from "../utils/ticketPanel.js";
 import { handleTagRewardComponent, isTagRewardComponent } from "../utils/tagRewardPanel.js";
+import { handleAutoRoleComponent, isAutoRoleComponent } from "../utils/autoRolePanel.js";
 import {
   handleAutoResponderComponent,
   isAutoResponderComponent
@@ -116,6 +117,11 @@ const event: LexnayEvent<Events.InteractionCreate> = {
     if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isRoleSelectMenu() || interaction.isChannelSelectMenu() || interaction.isModalSubmit()) && isTagRewardComponent(interaction.customId)) {
       try { await handleTagRewardComponent(interaction, client); }
       catch (error) { if (isIgnorableInteractionError(error)) return; logger.error("Sunucu tagı ödül paneli işlenemedi.", error); await replyInteractionError(interaction, "Sunucu tagı ödül paneli işlenemedi."); }
+      return;
+    }
+    if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && isAutoRoleComponent(interaction.customId)) {
+      try { await handleAutoRoleComponent(interaction); }
+      catch (error) { if (isIgnorableInteractionError(error)) return; logger.error("Otorol paneli işlenemedi.", error); await replyInteractionError(interaction, "Otorol paneli işlenemedi."); }
       return;
     }
     // Checked by id first: only interactions that carry one can belong to these panels.
