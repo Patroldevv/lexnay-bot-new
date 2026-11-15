@@ -26,3 +26,4 @@ export * from "./protectionAdvanced.js";
 export * from "./onboarding.js";
 export * from "./tempVoice.js";
 export * from "./profanity.js";
+export * from "./autoRole.js";
