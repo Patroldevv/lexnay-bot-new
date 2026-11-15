@@ -365,7 +365,7 @@ test("panel ownership, message binding, stale clicks and revoked permissions are
   assert.equal((await api.getJailSettings(f.guild.id)).enabled, true);
 });
 
-test("paginated role menus expose all normal roles, 75 per page, and reject forged choices", async () => {
+test("paginated role menus expose all normal roles, 50 per page, and reject forged choices", async () => {
   const f = fixture(); await setup(f);
   for (let i = 0; i < 220; i++) f.role(`Role ${i}`, i + 3);
   const ui = source(f); await panel.showJailPanel(ui.message); const reply = ui.sent[0];
@@ -374,12 +374,12 @@ test("paginated role menus expose all normal roles, 75 per page, and reject forg
   for (;;) {
     validatePanel(reply.payload);
     const menus = controls(reply.payload).filter((r) => r.type === 3);
-    assert.ok(menus.length <= 3);
+    assert.ok(menus.length <= 2);
     seen.push(...menus.flatMap((menu) => menu.options.map((o) => o.value)));
     const next = controls(reply.payload).find((c) => c.custom_id.endsWith(":next"));
     if (next.disabled) break;
-    assert.equal(menus.length, 3);
-    assert.equal(menus.reduce((n, menu) => n + menu.options.length, 0), 75);
+    assert.equal(menus.length, 2);
+    assert.equal(menus.reduce((n, menu) => n + menu.options.length, 0), 50);
     await panel.handleJailComponent(component(f, reply, "next").interaction);
   }
   const expected = [...f.roles.values()].filter((role) => role.id !== f.guild.id && !role.managed).map((role) => role.id);
@@ -605,18 +605,21 @@ test("staff limit is global across menus and a full selection can be cleared", a
   assert.ok(selectMenus(reply).every((menu) => !menu.disabled));
 });
 
-test("all 150 normal roles are available for member and jail role selection in two pages", async () => {
+test("all 150 normal roles are available for member and jail role selection across pages", async () => {
   const f = fixture();
   while (f.roles.filter((role) => role.id !== f.guild.id && !role.managed).size < 150) f.role("Same name", 5);
   const ui = source(f); await panel.showJailPanel(ui.message, "roles"); const reply = ui.sent[0];
+  const totalPages = Math.ceil(150 / 50);
   for (const target of ["base", "role"]) {
     await click(f, reply, `roles-${target}`);
-    assert.match(panelText(reply.payload), /150 rol.*1\/2/);
-    assert.equal(selectMenus(reply).length, 3);
-    const first = selectMenus(reply).flatMap((menu) => menu.options.map((o) => o.value));
-    await click(f, reply, "next");
-    const second = selectMenus(reply).flatMap((menu) => menu.options.map((o) => o.value));
-    assert.equal(new Set([...first, ...second]).size, 150);
+    assert.match(panelText(reply.payload), new RegExp(`150 rol.*1/${totalPages}`));
+    assert.equal(selectMenus(reply).length, 2);
+    const all = [];
+    for (let page = 0; page < totalPages; page++) {
+      all.push(...selectMenus(reply).flatMap((menu) => menu.options.map((o) => o.value)));
+      if (page < totalPages - 1) await click(f, reply, "next");
+    }
+    assert.equal(new Set(all).size, 150);
     assert.equal(controls(reply.payload).find((c) => c.custom_id.endsWith(":next")).disabled, true);
     validatePanel(reply.payload);
   }
@@ -627,10 +630,11 @@ test("channel pagination exposes every text channel and preserves chat while sel
   for (let i = 0; i < 200; i++) f.channel(`channel-${i}`);
   const ui = source(f); await panel.showJailPanel(ui.message, "channels"); const reply = ui.sent[0];
   const seen = [];
-  for (let page = 0; page < 3; page++) {
+  const totalPages = Math.ceil(201 / 50);
+  for (let page = 0; page < totalPages; page++) {
     validatePanel(reply.payload);
     seen.push(...selectMenus(reply).flatMap((menu) => menu.options.map((o) => o.value)));
-    if (page < 2) await click(f, reply, "next");
+    if (page < totalPages - 1) await click(f, reply, "next");
   }
   assert.equal(seen.length, 201); assert.equal(new Set(seen).size, 201);
   assert.equal(seen.includes(f.voice.id), false);
@@ -642,12 +646,12 @@ test("channel pagination exposes every text channel and preserves chat while sel
   const settings = await api.getJailSettings(f.guild.id);
   assert.equal(settings.channelId, chat); assert.equal(settings.logChannelId, f.publicChannel.id);
   await click(f, reply, "channels-chat");
-  await click(f, reply, "next"); await click(f, reply, "next");
+  for (let i = 0; i < totalPages - 1; i++) await click(f, reply, "next");
   assert.ok(selectMenus(reply)[0].options.some((o) => o.value === chat && o.default));
   const collision = await choose(f, reply, [chat]);
   assert.equal(collision.received.length, 2);
   await click(f, reply, "channels-log");
-  await click(f, reply, "next"); await click(f, reply, "next");
+  for (let i = 0; i < totalPages - 1; i++) await click(f, reply, "next");
   const denied = await choose(f, reply, [chat]);
   assert.match(JSON.stringify(denied.received), /farklı olmalı/);
   assert.equal((await api.getJailSettings(f.guild.id)).logChannelId, f.publicChannel.id);

@@ -24,7 +24,7 @@ type Session = { id: string; guildId: string; ownerId: string; messageId: string
 const sessions = new Map<string, Session>();
 const lifetime = 10 * 60_000;
 const selectSize = 25;
-const selectionPageSize = selectSize * 3;
+const selectionPageSize = selectSize * 2;
 const prefix = "lexnay-jail:";
 const row = (...components: Record<string, unknown>[]) => ({ type: 1, components });
 const idFor = (s: Session, action: string) => `${prefix}${s.id}:${s.revision}:${action}`;
