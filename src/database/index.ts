@@ -140,7 +140,8 @@ function applyLocalMigrations(): void {
     "CREATE TABLE IF NOT EXISTS `member_leave_logs` (`id` text PRIMARY KEY NOT NULL, `guild_id` text NOT NULL, `user_id` text NOT NULL, `user_tag` text, `user_avatar_url` text, `reason_type` text DEFAULT 'unknown' NOT NULL, `reason` text, `moderator_id` text, `case_id` text, `case_number` integer, `audit_entry_id` text, `has_audit_permission` integer DEFAULT 1 NOT NULL, `joined_at` integer, `left_at` integer NOT NULL, `metadata_json` text DEFAULT '{}' NOT NULL);",
     "CREATE INDEX IF NOT EXISTS `idx_member_leave_logs_guild_left` ON `member_leave_logs` (`guild_id`, `left_at` DESC);",
     "CREATE INDEX IF NOT EXISTS `idx_member_leave_logs_guild_user_left` ON `member_leave_logs` (`guild_id`, `user_id`, `left_at` DESC);",
-    "CREATE UNIQUE INDEX IF NOT EXISTS `idx_member_leave_logs_audit_entry` ON `member_leave_logs` (`guild_id`, `audit_entry_id`) WHERE `audit_entry_id` IS NOT NULL;"
+    "CREATE UNIQUE INDEX IF NOT EXISTS `idx_member_leave_logs_audit_entry` ON `member_leave_logs` (`guild_id`, `audit_entry_id`) WHERE `audit_entry_id` IS NOT NULL;",
+    "CREATE TABLE IF NOT EXISTS `autorole_settings` (`guild_id` text PRIMARY KEY NOT NULL, `settings_json` text NOT NULL, `revision` integer NOT NULL DEFAULT 0);"
   ];
 
   for (const statement of statements) {

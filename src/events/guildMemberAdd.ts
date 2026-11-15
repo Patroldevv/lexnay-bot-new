@@ -10,11 +10,13 @@ import { recordHealthEvent } from "../utils/serverHealth.js";
 import { handleRaidJoin } from "../utils/raidService.js";
 import { handleAntinukeBotJoin } from "../utils/antiNukeService.js";
 import { reconcileGuildTag } from "../utils/tagRewardService.js";
+import { applyAutoRoles } from "../utils/autoRoleService.js";
 
 const event: LexnayEvent<Events.GuildMemberAdd> = {
   name: Events.GuildMemberAdd,
   async execute(client, member) {
     await reconcileGuildTag(member).catch((error) => logger.error("Sunucu tagı ödülü katılımda eşitlenemedi.", error));
+    await applyAutoRoles(member).catch((error) => logger.error("Otorol verilirken hata oluştu.", error));
     setLevelMemberPresent(member.guild.id, member.id, true);
     await recordHealthEvent(member.guild.id, "member", "join", { userId: member.id, metadata: {
       bot: member.user.bot,
